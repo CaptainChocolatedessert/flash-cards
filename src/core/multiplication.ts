@@ -87,14 +87,18 @@ export function bandForFact(fact: Fact): string {
  * Reading the question, recalling the product, and typing the first digit.
  *
  * The number that separates recall from computation. Counting up in sevens is
- * not quick, and it is the thing this game exists to replace; a child who
- * genuinely knows 7×8 answers well inside this. Deliberately generous — the cost
- * of being too tight is a child who knows the fact watching it refuse to move
- * up, which is the failure mode that makes people stop playing.
+ * not quick, and it is the thing this game exists to replace. Deliberately
+ * generous — the cost of being too tight is a child who knows the fact watching
+ * it refuse to move up, which is the failure mode that makes people stop playing.
  *
- * A starting guess, and a knob. Both of these are.
+ * **Raised from 2.5s to 3.5s on 2026-12-12, from real play.** At 2.5s only half
+ * of both children's right answers on facts nobody counts up to — 2 × 4, 10 × 6,
+ * 5 × 5 — counted as remembered: the first keystroke alone takes them about 1.9s
+ * on facts they know cold. 3.5s is where those level off (85% and 76%); 4.0s
+ * would add a point or two there and a dozen on the hard facts, which is the
+ * worked-out answers starting to get through. See DESIGN.md, "Where the line is".
  */
-export const FLUENT_BASE_MS = 2500;
+export const FLUENT_BASE_MS = 3500;
 
 /**
  * Added per digit after the first.
@@ -104,6 +108,9 @@ export const FLUENT_BASE_MS = 2500;
  * of pure motor work with no thinking in it. Scaling the allowance keeps the
  * limit measuring memory rather than hand speed — the same reason the typing
  * measure is kept out of multiplication entirely.
+ *
+ * Generous, as measured: real play shows 0.3-0.4s between digits. Left as it is
+ * because the base, not this, was what misjudged known facts.
  */
 export const FLUENT_PER_EXTRA_DIGIT_MS = 700;
 

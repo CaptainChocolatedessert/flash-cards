@@ -113,10 +113,19 @@ describe("the fluency limit", () => {
 
   it("stays inside a few seconds across the whole table", () => {
     // A sanity bound, not a finding: if a limit ever lands somewhere a child
-    // could count up to, the constants have drifted.
+    // could count up to, the constants have drifted. Five seconds is the top:
+    // in real play, right answers past that on the hard facts were mostly
+    // worked out, not remembered.
     for (const fact of allFacts()) {
-      expect(fluencyLimitMs(fact)).toBeGreaterThanOrEqual(2000);
-      expect(fluencyLimitMs(fact)).toBeLessThanOrEqual(4500);
+      expect(fluencyLimitMs(fact)).toBeGreaterThanOrEqual(3000);
+      expect(fluencyLimitMs(fact)).toBeLessThanOrEqual(5000);
     }
+  });
+
+  it("is 3.5 seconds for a one-digit product, 4.2 for two digits, 4.9 for three", () => {
+    // Set from real play, 2026-12-12 — see DESIGN.md, "Where the line is".
+    expect(fluencyLimitMs(normaliseFact(2, 4))).toBe(3500);
+    expect(fluencyLimitMs(normaliseFact(7, 8))).toBe(4200);
+    expect(fluencyLimitMs(normaliseFact(12, 12))).toBe(4900);
   });
 });

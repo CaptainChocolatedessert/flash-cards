@@ -4,7 +4,7 @@ A question-and-answer study game for two kids: **spelling** (spoken word, typed 
 **multiplication facts**. Spaced repetition underneath both, per-child progress, runs in a browser
 with no backend.
 
-Status: **both games are playable end to end** (252 tests). Pick a child, play times tables or
+Status: **both games are playable end to end** (253 tests). Pick a child, play times tables or
 spelling. Words are spoken by human recordings from Wikimedia, with the browser's synthesiser as the
 fallback, and every word that sounds like another comes with a sentence that has the word blanked
 out. The boxes, the estimator, the typing-speed measure and the attempt archive all move. Progress
@@ -821,8 +821,36 @@ turn a hold into a punishment, which is not what a hold is.
 
 #### Where the line is
 
-Not a flat number: `2500ms + 700ms per digit of the product after the first`. So 2×3 allows 2.5s,
-7×8 allows 3.2s, 12×12 allows 3.9s.
+Not a flat number: `3500ms + 700ms per digit of the product after the first`. So 2×3 allows 3.5s,
+7×8 allows 4.2s, 12×12 allows 4.9s.
+
+**Raised from 2.5s to 3.5s on 2026-12-12**, the user's call ("at least 3 seconds"), with the number
+set from four months of real play in the example export. The guess below was wrong in exactly the
+direction it warned about:
+
+- **At 2.5s, only half of the right answers on facts nobody counts up to counted as remembered** —
+  2 × 4, 10 × 6, 5 × 5: 53% for one child, 49% for the other. The other half were held back a box and
+  told to learn by heart a fact they plainly knew.
+- **The time goes on starting, not typing.** About 1.9s to the first keystroke even on single-digit
+  facts asked against the clock, 2.3-3.4s on two-digit ones; then 0.3-0.4s per further digit. The
+  per-digit allowance was already generous; the base was what misjudged.
+- **3.5s is the knee.** Share of right answers counted as remembered, easy facts against the hard
+  middle (both numbers from 6-9 and 12):
+
+  | Base | Child A easy / hard | Child B easy / hard |
+  |---|---|---|
+  | 2.5s | 53% / 25% | 49% / 18% |
+  | 3.0s | 71% / 40% | 66% / 27% |
+  | 3.5s | 85% / 46% | 76% / 39% |
+  | 4.0s | 87% / 59% | 77% / 50% |
+
+  From 3.5s to 4.0s the easy facts gain a point or two and the hard ones a dozen: that is worked-out
+  answers starting to get through, which is what the limit is for. The easy-fact answers still over
+  3.5s are mostly very long pauses — a child looking away, not a limit in the wrong place.
+
+The younger child is markedly slower to the first keystroke (3.4s against 2.7s on two-digit facts).
+A limit fitted to each child's own speed on easy facts would be fairer still; not built, until 3.5s
+has been seen in play.
 
 The per-digit part is an allowance for typing, not for thinking. A flat limit would quietly penalise
 the large products — three digits to type where the small facts need one — and on a child's keyboard
