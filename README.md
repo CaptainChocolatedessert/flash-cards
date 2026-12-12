@@ -42,6 +42,9 @@ npm test
 
 Pushing to `main` builds and deploys to GitHub Pages.
 
+`examples/` holds a real progress export from the live game (December 2026, names replaced). It is
+compact JSON exactly as the export button writes it, and a test checks it still imports.
+
 ## Design
 
 `DESIGN.md` carries the full design record — decisions and their reasoning, open questions, and the
