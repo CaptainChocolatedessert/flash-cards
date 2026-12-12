@@ -7,13 +7,12 @@
  * to type in, and the timing of the two.
  */
 
-import { boxCounts } from "../core/index.js";
-import type { Box } from "../core/index.js";
 import {
   BLANK,
   askableWords,
   countsTowardTyping,
   isCorrectSpelling,
+  normaliseAnswer,
   sentenceFor,
   soundAlikeTyped,
   spellingDeck,
@@ -21,12 +20,14 @@ import {
 } from "../content/words.js";
 import {
   advance,
+  backfillLearning,
   endSession,
+  learnedHistory,
   startSession,
   submit,
   typingSpeed,
 } from "../game/index.js";
-import type { Session, SessionConfig, SessionOutcome } from "../game/index.js";
+import type { LearnedEvent, Session, SessionConfig, SessionOutcome } from "../game/index.js";
 import type { Speaker } from "../audio/speech.js";
 import {
   EmojiParade,
@@ -37,6 +38,19 @@ import {
   randomEmoji,
 } from "./celebrate.js";
 import { SETTLE_MS, continueControl } from "./continue.js";
+import { MessagePicker, copyStep, spellingComparison } from "./feedback.js";
+import { learnedChart, learnedList } from "./progress.js";
+
+/** The words-learned chart's stacks, easiest first. Grades 6 to 8 share one, the list is thin there. */
+const GRADE_GROUPS: readonly string[] = ["Grade K–1", "Grade 2–3", "Grade 4", "Grade 5", "Grade 6+"];
+
+function gradeGroup(grade: number): number {
+  if (grade <= 1) return 0;
+  if (grade <= 3) return 1;
+  if (grade === 4) return 2;
+  if (grade === 5) return 3;
+  return 4;
+}
 import { markPlayed, withSubject } from "../storage/index.js";
 import type { Keystroke, ProgressRecord, ProgressStore } from "../storage/index.js";
 
@@ -72,6 +86,8 @@ interface AnswerFeedback {
   readonly sentence: string | null;
   /** When the child wrote a different word that sounds the same, that word. */
   readonly soundAlike: string | null;
+  /** What the card says, picked when the answer was judged so a re-render keeps it. */
+  readonly message: string | null;
 }
 
 export class SpellingScreen {
@@ -98,6 +114,8 @@ export class SpellingScreen {
   #lastEmoji: string | null = null;
   /** Everything won this session, and the parade that shows it off. */
   readonly #parade = new EmojiParade();
+  /** The rotating lines on the feedback card. In spelling, practice always means a miss. */
+  readonly #messages = new MessagePicker(Math.random, true);
 
   constructor({
     store,
@@ -124,7 +142,9 @@ export class SpellingScreen {
       tracksTyping: true,
       countsTowardTyping,
     };
-    this.#session = startSession(record.subjects.spelling, Date.now());
+    // A record saved before learning was tracked gets it worked out once from
+    // the answers it still has. Saved with the first answer of this session.
+    this.#session = startSession(backfillLearning(record.subjects.spelling), Date.now());
   }
 
   start(): void {
@@ -179,8 +199,10 @@ export class SpellingScreen {
       now,
     );
 
+    // Not for a miss coming back: right just after being shown the answer is
+    // short-term memory, and the picture is for the real thing.
     const emoji =
-      correct && emojiEnabled(this.#record.profile.id)
+      correct && !question.repeat && emojiEnabled(this.#record.profile.id)
         ? randomEmoji(Math.random, this.#lastEmoji ?? undefined)
         : null;
     if (emoji !== null) {
@@ -195,6 +217,7 @@ export class SpellingScreen {
       emoji,
       sentence: sentenceFor(question.itemId, question.presentationRoll),
       soundAlike: correct ? null : soundAlikeTyped(question.itemId, typed),
+      message: this.#messageFor(correct, question.repeat, this.#session.lastLearned),
     };
     this.#phase = "feedback";
     this.#render();
@@ -294,10 +317,12 @@ export class SpellingScreen {
 
     const score = document.createElement("div");
     score.className = "game-score";
+    // First asks only: a miss coming back and copied from short-term memory is
+    // not a second right answer.
     score.textContent =
-      this.#session.asked === 0
+      this.#session.firstAsks === 0
         ? "just starting"
-        : `${this.#session.correct} of ${this.#session.asked} right`;
+        : `${this.#session.firstAsksCorrect} of ${this.#session.firstAsks} right`;
 
     const stop = document.createElement("button");
     stop.type = "button";
@@ -482,6 +507,7 @@ export class SpellingScreen {
       box.dataset["tone"] = "right";
       box.append(text("p", result.expected));
       if (result.sentence !== null) box.append(cloze(result.sentence, result.expected));
+      if (result.message !== null) box.append(note(result.message));
       // Below the word, not above it: the spelling is what they came for, and a
       // big picture landing on top of it pushes the answer off where they were
       // looking.
@@ -491,32 +517,48 @@ export class SpellingScreen {
       return card;
     }
 
+    // A miss. The right spelling, lined up under what they wrote, then they copy
+    // it in — and the copy is how they move on. See `copyStep`.
     box.dataset["tone"] = "wrong";
-    box.append(text("p", result.expected));
+    const typed = normaliseAnswer(result.typed);
+    if (typed === "") {
+      box.append(text("p", result.expected));
+      box.append(text("p", "You left it blank."));
+    } else {
+      box.append(spellingComparison(typed, result.expected));
+    }
     if (result.sentence !== null) box.append(cloze(result.sentence, result.expected));
-    box.append(text("p", this.#wrongMessage(result)));
-    box.append(this.#continue());
+    if (result.soundAlike !== null) {
+      // Writing "four" for "for" is spelling a real word perfectly and picking
+      // the wrong one, which is a different mistake and gets its own line.
+      const which =
+        result.sentence === null ? "the one that was meant" : "the one this sentence needs";
+      box.append(text("p", `That's a real word too, just not ${which}.`));
+    }
+    this.#stopContinueKey();
+    box.append(
+      copyStep({
+        message: result.message ?? "",
+        accepts: (copied) => isCorrectSpelling(result.expected, copied),
+        inputMode: "text",
+        inputClass: "answer answer-word",
+        onDone: () => this.#next(),
+      }),
+    );
 
     card.append(box);
     return card;
   }
 
   /**
-   * What to say under a wrong answer.
-   *
-   * Writing `four` for `for` is a different mistake from misspelling it — the
-   * child spelled a real word perfectly and picked the wrong one — so it gets
-   * its own line. It still counts as wrong: choosing the spelling is the skill.
+   * The line for this answer, or null for a plain right answer, which has the
+   * emoji and needs no words.
    */
-  #wrongMessage(result: AnswerFeedback): string {
-    const typed = result.typed.trim();
-    if (typed === "") return "You left it blank. It will come round again.";
-    if (result.soundAlike !== null) {
-      const which =
-        result.sentence === null ? "the one that was meant" : "the one this sentence needs";
-      return `You wrote ${result.soundAlike}. That's a real word too, just not ${which}. It will come round again.`;
-    }
-    return `You wrote ${typed}. It will come round again.`;
+  #messageFor(correct: boolean, repeat: boolean, learned: LearnedEvent | null): string | null {
+    if (!correct) return this.#messages.copy();
+    if (repeat) return this.#messages.justShown();
+    if (learned !== null) return this.#messages.learned(learned.after);
+    return null;
   }
 
   /** The control that ends a feedback card — the same one whatever the answer was. */
@@ -552,7 +594,7 @@ export class SpellingScreen {
     section.append(
       text(
         "p",
-        `${outcome.correct} right out of ${outcome.asked}` +
+        `${outcome.firstAsksCorrect} right out of ${outcome.firstAsks}` +
           (outcome.introduced > 0
             ? `, and ${outcome.introduced} new word${outcome.introduced === 1 ? "" : "s"} met.`
             : "."),
@@ -565,23 +607,28 @@ export class SpellingScreen {
       section.append(text("p", `Typing: ${Math.round(cpm)} correct letters a minute.`));
     }
 
-    const counts = boxCounts(Object.values(outcome.progress.items));
-    const labels: Record<Box, string> = {
-      1: "just learning",
-      2: "back tomorrow",
-      3: "back in 3 days",
-      4: "back in a week",
-      5: "back in 3 weeks",
-      6: "known",
-    };
-    const list = document.createElement("ul");
-    list.className = "boxes";
-    for (const box of [1, 2, 3, 4, 5, 6] as Box[]) {
-      const row = document.createElement("li");
-      row.textContent = `${counts[box]} ${labels[box]}`;
-      list.append(row);
+    // Words learned, not words known: a word counts once it stuck after being
+    // missed. See DESIGN.md, "Progress the child can see".
+    section.append(text("h3", "Words you've learned"));
+    const history = learnedHistory(
+      outcome.progress.learning,
+      outcome.progress.sessions,
+      (word) => gradeGroup(Number(this.#config.deck.bandOf(word))),
+      GRADE_GROUPS.length,
+    );
+    if (history.length === 0) {
+      const empty = text(
+        "p",
+        "Words you learn show up here: ones you missed, then got right in a later session.",
+      );
+      empty.className = "note";
+      section.append(empty);
+    } else {
+      section.append(learnedChart(history, GRADE_GROUPS));
     }
-    section.append(text("h3", "Where the words are"), list);
+    if (outcome.learned.length > 0) {
+      section.append(text("p", "Learned this session:"), learnedList(outcome.learned, (w) => w));
+    }
 
     const met = Object.keys(outcome.progress.items).length;
     const total = text("p", `${met} of ${askableWords().length} words met so far.`);
@@ -616,6 +663,13 @@ function cloze(sentence: string, word: string | null): HTMLElement {
   }
 
   node.append(before, gap, after);
+  return node;
+}
+
+/** A line of feedback meant to be read: not muted like the small print around it. */
+function note(content: string): HTMLElement {
+  const node = text("p", content);
+  node.className = "feedback-note";
   return node;
 }
 

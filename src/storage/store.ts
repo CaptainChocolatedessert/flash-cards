@@ -63,6 +63,8 @@ function newSubjectProgress(): SubjectProgress {
     items: {},
     attempts: [],
     sessions: [],
+    // Present and empty: a new profile has no history to rebuild learning from.
+    learning: {},
   };
 }
 

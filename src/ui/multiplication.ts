@@ -8,22 +8,22 @@
  * file is in the wrong place.
  */
 
-import { boxCounts } from "../core/index.js";
-import type { Box } from "../core/index.js";
 import {
   advance,
   answeredFromMemory,
+  backfillLearning,
   correctAnswer,
   endSession,
   factPrompt,
   isCorrect,
+  mixUpFor,
   multiplicationDeck,
   multiplicationFluencyLimitMs,
   multiplicationProficiencyModel,
   startSession,
   submit,
 } from "../game/index.js";
-import type { Session, SessionConfig, SessionOutcome } from "../game/index.js";
+import type { MixUp, Session, SessionConfig, SessionOutcome } from "../game/index.js";
 import {
   EmojiParade,
   POP_SETTLE_MS,
@@ -33,6 +33,8 @@ import {
   randomEmoji,
 } from "./celebrate.js";
 import { SETTLE_MS, continueControl } from "./continue.js";
+import { MessagePicker, copyStep } from "./feedback.js";
+import { factGrid, learnedList } from "./progress.js";
 import { markPlayed, withSubject } from "../storage/index.js";
 import type { Keystroke, ProgressRecord, ProgressStore } from "../storage/index.js";
 
@@ -61,6 +63,10 @@ interface AnswerFeedback {
   /** Quick enough to have been recalled rather than worked out. Only read when correct. */
   readonly fromMemory: boolean;
   readonly elapsedMs: number;
+  /** For a wrong answer that is another fact's product: that fact. */
+  readonly mixUp: MixUp | null;
+  /** What the card says, picked when the answer was judged so a re-render keeps it. */
+  readonly message: string | null;
 }
 
 export class MultiplicationScreen {
@@ -89,6 +95,12 @@ export class MultiplicationScreen {
   readonly #parade = new EmojiParade();
   /** Set once the session is closed. The summary reads this, not the live counters. */
   #outcome: SessionOutcome | null = null;
+  /**
+   * The rotating lines on the feedback card. Not "misses only": a times-tables
+   * fact can be practised by getting it right too slowly, so "you missed this"
+   * would not always be true.
+   */
+  readonly #messages = new MessagePicker(Math.random, false);
 
   constructor({ store, root, record, onExit }: MultiplicationScreenOptions) {
     this.#store = store;
@@ -105,7 +117,12 @@ export class MultiplicationScreen {
       // way it does not in spelling.
       fluencyLimitMs: multiplicationFluencyLimitMs,
     };
-    this.#session = startSession(record.subjects.multiplication, Date.now());
+    // A record saved before learning was tracked gets it worked out once from
+    // the answers it still has. Saved with the first answer of this session.
+    this.#session = startSession(
+      backfillLearning(record.subjects.multiplication, multiplicationFluencyLimitMs),
+      Date.now(),
+    );
   }
 
   start(): void {
@@ -180,8 +197,10 @@ export class MultiplicationScreen {
       now,
     );
 
+    // Not for a miss coming back: right just after being shown the answer is
+    // short-term memory, and the picture is for the real thing.
     const emoji =
-      correct && emojiEnabled(this.#record.profile.id)
+      correct && !question.repeat && emojiEnabled(this.#record.profile.id)
         ? randomEmoji(Math.random, this.#lastEmoji ?? undefined)
         : null;
     if (emoji !== null) {
@@ -197,6 +216,8 @@ export class MultiplicationScreen {
       emoji,
       fromMemory,
       elapsedMs,
+      mixUp: correct ? null : mixUpFor(question.itemId, typed),
+      message: this.#messageFor(correct, fromMemory, question.repeat),
     };
     this.#phase = "feedback";
     this.#render();
@@ -313,10 +334,12 @@ export class MultiplicationScreen {
 
     const score = document.createElement("div");
     score.className = "game-score";
+    // First asks only: a miss coming back and copied from short-term memory is
+    // not a second right answer.
     score.textContent =
-      this.#session.asked === 0
+      this.#session.firstAsks === 0
         ? "just starting"
-        : `${this.#session.correct} of ${this.#session.asked} right`;
+        : `${this.#session.firstAsksCorrect} of ${this.#session.firstAsks} right`;
 
     const stop = document.createElement("button");
     stop.type = "button";
@@ -405,62 +428,101 @@ export class MultiplicationScreen {
     card.className = "card";
     const result = this.#lastAnswer;
     if (result === null) return card;
-
-    const prompt = document.createElement("p");
-    prompt.className = "prompt";
-    prompt.textContent = `${result.prompt} =`;
-    card.append(prompt, this.#feedback(result));
+    card.append(result.correct ? this.#rightFeedback(result) : this.#wrongFeedback(result));
     return card;
   }
 
-  #feedback(result: AnswerFeedback): HTMLElement {
+  #rightFeedback(result: AnswerFeedback): HTMLElement {
+    const wrap = document.createElement("div");
+    const prompt = document.createElement("p");
+    prompt.className = "prompt";
+    prompt.textContent = `${result.prompt} =`;
+
     const box = document.createElement("div");
     box.className = "feedback";
-
-    if (result.correct) {
-      box.dataset["tone"] = "right";
-      box.append(text("p", `${result.expected} — yes`));
-      // Right but worked out rather than remembered.
-      //
-      // Praise and a target, in that order, and not a word about being slow.
-      // The child did the harder thing — they got there — and the only useful
-      // next instruction is what to aim for, not what was wrong with the
-      // attempt. The time is stated as a plain fact rather than a verdict,
-      // because DESIGN.md's rule is that the clock is never scored invisibly:
-      // a fact that quietly refuses to move up is worse than one that says why.
-      //
-      // Said *after* the answer rather than shown as a clock during it — a timer
-      // running on a fact a child is still learning adds pressure exactly where
-      // it does the most harm.
-      if (!result.fromMemory) {
-        box.append(
-          text(
-            "p",
-            `Nice work — ${(result.elapsedMs / 1000).toFixed(1)}s. ` +
-              "Now try to learn it by heart, so next time it comes straight off.",
-          ),
-        );
-      }
-      // Below the answer, not above it. Same reason as the spelling game. It
-      // shows either way: they were right, and that is worth the same picture.
-      if (result.emoji !== null) box.append(celebration(result.emoji));
-      box.append(this.#continue());
-      return box;
+    box.dataset["tone"] = "right";
+    box.append(text("p", `${result.expected} — yes`));
+    // Right but worked out rather than remembered.
+    //
+    // Praise and a target, in that order, and not a word about being slow.
+    // The child did the harder thing — they got there — and the only useful
+    // next instruction is what to aim for, not what was wrong with the
+    // attempt. The time is stated as a plain fact rather than a verdict,
+    // because DESIGN.md's rule is that the clock is never scored invisibly:
+    // a fact that quietly refuses to move up is worse than one that says why.
+    //
+    // Said *after* the answer rather than shown as a clock during it — a timer
+    // running on a fact a child is still learning adds pressure exactly where
+    // it does the most harm.
+    if (!result.fromMemory) {
+      box.append(
+        text(
+          "p",
+          `Nice work — ${(result.elapsedMs / 1000).toFixed(1)}s. ` +
+            "Now try to learn it by heart, so next time it comes straight off.",
+        ),
+      );
+    } else if (result.message !== null) {
+      box.append(note(result.message));
     }
-
-    box.dataset["tone"] = "wrong";
-    box.append(text("p", `${result.expected}`));
-    box.append(
-      text(
-        "p",
-        result.typed.trim() === ""
-          ? "You left it blank. It will come round again."
-          : `You said ${result.typed.trim()}. It will come round again.`,
-      ),
-    );
+    // Below the answer, not above it. Same reason as the spelling game.
+    if (result.emoji !== null) box.append(celebration(result.emoji));
     box.append(this.#continue());
+    wrap.append(prompt, box);
+    return wrap;
+  }
 
+  /**
+   * A miss. What they said goes on a small line of its own — and if it is
+   * another fact's answer, which fact — then the right fact on its own line in
+   * full, then they copy the answer in to move on. Separate lines, because "48
+   * is 6 × 8" and "7 × 8 = 56" run together are hard to read at a glance.
+   */
+  #wrongFeedback(result: AnswerFeedback): HTMLElement {
+    const box = document.createElement("div");
+    box.className = "feedback";
+    box.dataset["tone"] = "wrong";
+
+    const said = result.typed.trim();
+    const aside = document.createElement("p");
+    aside.className = "feedback-aside";
+    aside.textContent =
+      said === ""
+        ? "You left it blank."
+        : result.mixUp !== null
+          ? `${said} is ${result.mixUp.left} × ${result.mixUp.right}`
+          : `You said ${said}.`;
+
+    const fact = document.createElement("p");
+    fact.className = "prompt feedback-fact";
+    fact.textContent = `${result.prompt} = ${result.expected}`;
+
+    this.#stopContinueKey();
+    box.append(
+      aside,
+      fact,
+      copyStep({
+        message: result.message ?? "",
+        accepts: (copied) => copied.trim() === String(result.expected),
+        inputMode: "numeric",
+        inputClass: "answer",
+        onDone: () => this.#next(),
+      }),
+    );
     return box;
+  }
+
+  /**
+   * The line for this answer, or null when the card needs none: a plain right
+   * answer has the emoji, and a slow one has its own sentence already.
+   */
+  #messageFor(correct: boolean, fromMemory: boolean, repeat: boolean): string | null {
+    if (!correct) return this.#messages.copy();
+    if (!fromMemory) return null;
+    if (repeat) return this.#messages.justShown();
+    const learned = this.#session.lastLearned;
+    if (learned !== null) return this.#messages.learned(learned.after);
+    return null;
   }
 
   /** The control that ends a feedback card — the same one whatever the answer was. */
@@ -496,32 +558,33 @@ export class MultiplicationScreen {
     section.append(
       text(
         "p",
-        `${outcome.correct} right out of ${outcome.asked}` +
+        `${outcome.firstAsksCorrect} right out of ${outcome.firstAsks}` +
           (outcome.introduced > 0
             ? `, and ${outcome.introduced} new fact${outcome.introduced === 1 ? "" : "s"} met.`
             : "."),
       ),
     );
 
-    const counts = boxCounts(Object.values(outcome.progress.items));
-    const list = document.createElement("ul");
-    list.className = "boxes";
-    const labels: Record<Box, string> = {
-      1: "just learning",
-      2: "back tomorrow",
-      3: "back in 3 days",
-      4: "back in a week",
-      5: "back in 3 weeks",
-      6: "known",
-    };
-    for (const box of [1, 2, 3, 4, 5, 6] as Box[]) {
-      const row = document.createElement("li");
-      row.textContent = `${counts[box]} ${labels[box]}`;
-      list.append(row);
+    // The whole table, filled in as facts are learned. See DESIGN.md,
+    // "Progress the child can see".
+    section.append(text("h3", "Your times tables"));
+    const fresh = new Set(outcome.learned.map((e) => e.itemId));
+    section.append(factGrid(outcome.progress.items, fresh));
+    if (outcome.learned.length > 0) {
+      section.append(
+        text("p", "Learned this session:"),
+        learnedList(outcome.learned, (id) => factPrompt(id, 0)),
+      );
     }
-    section.append(text("h3", "Where the facts are"), list);
     return section;
   }
+}
+
+/** A line of feedback meant to be read: not muted like the small print around it. */
+function note(content: string): HTMLElement {
+  const node = text("p", content);
+  node.className = "feedback-note";
+  return node;
 }
 
 function text(tag: string, content: string): HTMLElement {

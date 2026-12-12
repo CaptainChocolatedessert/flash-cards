@@ -14,6 +14,7 @@ import type { AttemptResult, Box, DifficultySetting, ItemState, TimingMode } fro
 import type {
   Backup,
   Keystroke,
+  LearningTrack,
   ProfileSummary,
   ProgressRecord,
   RecordedAttempt,
@@ -111,6 +112,19 @@ function parseAttempt(value: unknown, what: string): RecordedAttempt {
     keystrokes: arr(a["keystrokes"], `${what}.keystrokes`).map((k, i) =>
       parseKeystroke(k, `${what}.keystrokes[${i}]`),
     ),
+    // Only written when true, so it is only read back when present: a file
+    // from before breathers existed comes back exactly as it went in.
+    ...(a["filler"] === undefined ? {} : { filler: bool(a["filler"], `${what}.filler`) }),
+  };
+}
+
+function parseLearningTrack(value: unknown, what: string): LearningTrack {
+  const t = obj(value, what);
+  return {
+    sessions: num(t["sessions"], `${what}.sessions`),
+    lastSessionAt: nullableNum(t["lastSessionAt"], `${what}.lastSessionAt`),
+    learnedAt: nullableNum(t["learnedAt"], `${what}.learnedAt`),
+    learnedAfter: nullableNum(t["learnedAfter"], `${what}.learnedAfter`),
   };
 }
 
@@ -200,7 +214,19 @@ function parseSubject(value: unknown, what: string): SubjectProgress {
     sessions: arr(s["sessions"], `${what}.sessions`).map((x, i) =>
       parseSession(x, `${what}.sessions[${i}]`),
     ),
+    // Absent in files written before it existed, and absent stays absent: that
+    // is what tells the game it still has to be rebuilt from the archive.
+    ...(s["learning"] === undefined ? {} : { learning: parseLearning(s["learning"], what) }),
   };
+}
+
+function parseLearning(value: unknown, what: string): Record<string, LearningTrack> {
+  const raw = obj(value, `${what}.learning`);
+  const learning: Record<string, LearningTrack> = {};
+  for (const [id, track] of Object.entries(raw)) {
+    learning[id] = parseLearningTrack(track, `${what}.learning["${id}"]`);
+  }
+  return learning;
 }
 
 function parseProfileSummary(value: unknown, what: string): ProfileSummary {

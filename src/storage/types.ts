@@ -88,6 +88,36 @@ export interface RecordedAttempt {
   /** What the child typed. Empty string for a multiplication answer left blank. */
   readonly answer: string;
   readonly keystrokes: readonly Keystroke[];
+  /**
+   * Asked as a breather — a known item put between two hard ones — rather than
+   * because it was due. A right answer to one changes nothing, so an analysis of
+   * the archive needs to be able to tell these apart. Absent means false.
+   */
+  readonly filler?: boolean;
+}
+
+/**
+ * How one item is getting on, for "words learned" rather than "words right".
+ *
+ * **Learned means: not answered well in one session, then right first time in a
+ * later one.** "Not well" is a miss, or for times tables a right answer too slow
+ * to count as remembered. A right answer later in the *same* session does not
+ * count — the child has just been shown it, so that is short-term memory. See
+ * DESIGN.md, "Rewarding learning, not just being right".
+ *
+ * Kept per item and never trimmed, unlike the attempt archive: at most one small
+ * entry per word, and the history it feeds cannot be rebuilt once the archive
+ * has rolled past it.
+ */
+export interface LearningTrack {
+  /** Sessions it has been practised in without sticking, since it last stuck. */
+  readonly sessions: number;
+  /** When the last of those sessions started, so a session counts once however often it is missed in it. */
+  readonly lastSessionAt: number | null;
+  /** When it first stuck. Null until then; never moved by a later relearning. */
+  readonly learnedAt: number | null;
+  /** How many sessions it took that first time. Null if that is not known. */
+  readonly learnedAfter: number | null;
 }
 
 /**
@@ -136,6 +166,17 @@ export interface SubjectProgress {
   readonly attempts: readonly RecordedAttempt[];
   /** Oldest first. Capped at `SESSION_HISTORY`. */
   readonly sessions: readonly SessionSummary[];
+  /**
+   * Per item, how learning it is going. Only items that have been practised have
+   * an entry.
+   *
+   * Optional because records written before 2026-12-12 do not have it. Absent
+   * means "never worked out", and the game rebuilds it once from whatever the
+   * attempt archive still holds — see `backfillLearning`. Present but empty
+   * means worked out and nothing to record. Adding it did not change the schema
+   * version: an older app reading a newer file simply ignores the field.
+   */
+  readonly learning?: Readonly<Record<string, LearningTrack>>;
 }
 
 /** One child's whole record. This is what `load` and `save` move. */

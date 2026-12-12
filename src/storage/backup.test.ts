@@ -40,6 +40,52 @@ describe("round trip", () => {
   });
 });
 
+describe("learning records and breathers", () => {
+  it("survive a round trip", () => {
+    const base = sampleBackup();
+    const record = base.profiles[0]!;
+    const spelling = record.subjects.spelling;
+    const withLearning: Backup = {
+      ...base,
+      profiles: [
+        {
+          ...record,
+          subjects: {
+            ...record.subjects,
+            spelling: {
+              ...spelling,
+              learning: {
+                always: { sessions: 0, lastSessionAt: T0, learnedAt: T0 + 5, learnedAfter: 7 },
+                height: { sessions: 3, lastSessionAt: T0, learnedAt: null, learnedAfter: null },
+              },
+              attempts: spelling.attempts.map((a, i) => (i === 0 ? { ...a, filler: true } : a)),
+            },
+          },
+        },
+        ...base.profiles.slice(1),
+      ],
+    };
+    expect(parseBackup(serialiseBackup(withLearning))).toEqual(withLearning);
+  });
+
+  it("stay absent when a file from before them has none, so the game knows to rebuild them", () => {
+    const raw = JSON.parse(serialiseBackup(sampleBackup())) as {
+      profiles: { subjects: { spelling: Record<string, unknown> } }[];
+    };
+    delete raw.profiles[0]!.subjects.spelling["learning"];
+    const parsed = parseBackup(JSON.stringify(raw));
+    expect("learning" in parsed.profiles[0]!.subjects.spelling).toBe(false);
+  });
+
+  it("refuses a learning record that is not numbers", () => {
+    const bad = parseWith((raw) => {
+      const profiles = raw["profiles"] as { subjects: { spelling: Record<string, unknown> } }[];
+      profiles[0]!.subjects.spelling["learning"] = { always: { sessions: "seven" } };
+    });
+    expect(bad).toThrow(BackupError);
+  });
+});
+
 describe("rejecting bad files", () => {
   it("refuses text that is not JSON", () => {
     expect(() => parseBackup("not a file")).toThrow(BackupError);

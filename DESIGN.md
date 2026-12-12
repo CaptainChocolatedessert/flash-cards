@@ -4,17 +4,23 @@ A question-and-answer study game for two kids: **spelling** (spoken word, typed 
 **multiplication facts**. Spaced repetition underneath both, per-child progress, runs in a browser
 with no backend.
 
-Status: **both games are playable end to end** (219 tests). Pick a child, play times tables or
+Status: **both games are playable end to end** (252 tests). Pick a child, play times tables or
 spelling. Words are spoken by human recordings from Wikimedia, with the browser's synthesiser as the
 fallback, and every word that sounds like another comes with a sentence that has the word blanked
 out. The boxes, the estimator, the typing-speed measure and the attempt archive all move. Progress
 persists across a browser restart and can be exported to a file and restored from it. All 1,113
 words are asked.
 
-Still missing: the **PWA**, and the **progress chart**, which is the one remaining thing that would
-answer "is she behind?".
+**Since 2026-12-12 the game rewards learning rather than only being right** — a miss ends with the
+child copying the answer, a word that sticks after being missed is named and praised, at most five
+stuck items are worked on at once with easier questions between them, and the end of every session
+shows a times-table grid or a words-learned chart. See "Rewarding learning, not just being right".
 
-Build order steps 0-7 done. Next is step 9, the progress readout.
+Still missing: the **PWA**, and the parent-facing half of the progress readout — the grade-level
+estimate chart, which is the one remaining thing that would answer "is she behind?", and whether
+the children should see it at all is now open question 13.
+
+Build order steps 0-7 done; step 9 partly (the child-facing views). Next is the rest of step 9.
 
 This file is the design record and the thing that carries context between sessions. Keep it current
 as work lands. When a decision is superseded, **replace it and say it was replaced** — do not stack
@@ -347,6 +353,12 @@ buries them.
 itself wrong in an obvious direction: too low and sessions run out of new material and turn into pure
 drill; too high and the kid is drowning in half-learned words.
 
+**Amended 2026-12-12: over the ceiling, only *easy* new items come in**, rather than none. The first
+failure mode above is exactly what happened — one child's sessions became pure drill on sixteen facts
+he could not do, with 31 trivial facts never asked. And the pile itself is no longer all asked at
+once: only five stuck items are worked on per session. See "Rewarding learning, not just being
+right".
+
 #### A second gate, found by building it — 2026-08-08
 
 The ceiling turned out not to be enough on its own, and the reason is worth recording because it is
@@ -493,7 +505,10 @@ pairs but only 78 distinct facts, and treating them separately doubles the deck 
 **Corrected 2026-08-08**: this said 91 of 169, which is the count for 0-12. The 0s are not drilled
 and there is no 0s bar on the chart, so the range starts at 1 and the deck is 78.
 
-**Track proficiency by times table — 1s, 2s, 3s … 12s.** Twelve bars, parallel to the spelling grade
+**Track proficiency by times table — 1s, 2s, 3s … 12s.** *(For what the child sees, replaced
+2026-12-12 by a grid of all 78 facts — see "Progress the child can see". The per-table estimate is
+still kept and still drives introductions; it is just not the display, not least because it stops
+moving once every fact has been met.)* Twelve bars, parallel to the spelling grade
 chart, so the two games' progress displays read as siblings. A fact belongs to two tables (7×8 counts
 toward both the 7s and the 8s); count it in both for the chart, keep it single for scheduling.
 
@@ -825,6 +840,146 @@ and spelling has no equivalent of "recall versus compute" that speed cleanly sep
 
 ---
 
+## Rewarding learning, not just being right
+
+**Built 2026-12-12, at the user's direction**, after reading four months of real play out of an
+exported backup (`examples/`, names replaced). The user's observation from watching the younger
+child: *he isn't pausing to try to learn the fact, just going on to the next one.* The records
+agreed, and showed the game paying for exactly that.
+
+### What the records showed
+
+Measured on the **first try of each day** — later tries the same day come straight after being shown
+the answer and test short-term memory, not learning.
+
+- **The game rewarded skipping.** Half of one child's wrong times-tables answers (111 of 230) were
+  blank, 62 entered in under three seconds. A blank showed the answer, the fact came back five
+  questions later, the child copied it from short-term memory, and that copy was marked right, won
+  an emoji, scored a point and moved the fact up a box. Skip, glance, copy, collect.
+- **Sessions were mostly failure.** All sixteen stuck facts came up every session, each coming back
+  after every miss: sessions of 20 right in 60. The volume governor had shut off new material, so 31
+  of the 78 facts — many trivial — had never been asked.
+- **The other child's misses were tangled facts, not unknown ones.** Half of all wrong answers (102
+  of 194) were another fact's product from the same table: 6 × 7 answered 54 eleven times, 11 × 12
+  answered 121 ten times. Some facts got *worse* with drilling: 6 × 7 was right its first three
+  days and wrong on 13 of the next 16.
+- **Learning happens, slowly, word by word.** A word missed is usually missed again the next day
+  (27 of 40, 22 of 37 for the two children), and right later the same session. It typically takes
+  three to six separate sessions to stick. The younger child's stubborn misspellings were rules,
+  not slips — a silent e added (*alwayse*, *owne*), long o as "ou" (*hould*, *thouse*).
+
+### The feedback card
+
+**A miss ends with the child copying the answer.** The card shows the answer; a box asks for it; the
+box replaces the Next button, and typing the answer is how the card is left. Only the answer — the
+product or the word — never the whole problem: the user's worry was that copying out "6 × 7 = 42"
+would feel like a punishment, and a few keystrokes is a learning step where a sentence is a chore.
+This is "copy, cover, compare", a standard intervention for both times tables and spelling with
+children who struggle. A message alone was rejected: a child who presses Enter past the answer will
+press Enter past a message. The copy takes away the shortcut's payoff — skipping is no longer quicker
+than trying — without being a penalty.
+
+**Separate lines for what was said and what is right** — the user's call, after "48 is 6 × 8, 7 × 8
+is 56" on one line proved hard to parse:
+
+- Times tables: a small line with what they said — and when it is another fact's answer, which fact
+  ("48 is 6 × 8") — then the right fact on its own large line. Only a fact sharing a factor is
+  named, since that is the confusion; when two fit, the one whose other number is nearer.
+- Spelling: what they typed **above** the word, letters lined up in columns, the difference marked —
+  wrong or extra letters struck through, a missing letter a dotted gap, the letters to learn
+  highlighted. Stacked rather than side by side so the eye runs straight down to the wrong letter.
+  The alignment makes a swap cost more than one added or dropped letter and less than two, so a
+  single wrong letter is one swapped column (*bitter*/*better*) but shared letters stay lined up
+  (*bye*/*buy* is a missing u and an extra e, not two wrong letters).
+
+**Three moments get words, from rotating sets that never repeat twice running.** The user asked for
+them encouraging and sometimes funny, "we want a kid to want to read it". The tone is dry rather
+than cute: these are an 11- and a 13-year-old, and the emoji were made absurd rather than
+congratulatory for the same reason.
+
+- **A miss** — above the copy box: "Copy it in. Your fingers are taking notes."
+- **Right, but only just shown it** (a miss coming back in the same session): "Got it. Next time's
+  the real test." **No emoji, and it does not count in the score** at the top or at the end. Today
+  that copy was rewarded exactly like real recall; that was the loop.
+- **Learned** — missed in an earlier session, right first time now: "You kept at this one for 7
+  sessions. It paid off." The emoji goes here. The session count is in the message because it
+  praises persistence, which is the behaviour worth rewarding. "You missed this one in N sessions"
+  is spelling only: in times tables a session of practice can be a right answer that was too slow.
+
+The times-tables "right but slow" sentence (2026-08-10) is unchanged and takes precedence: it
+already explains why the fact did not move.
+
+### Learned, defined
+
+**Not answered well in one session, then right first time in a later one.** "Not well" is a miss, or
+for times tables a right answer too slow to count as remembered. Sessions, not days — the user's
+correction: "days" read as elapsed time, and *always* took four weeks. A session counts once however
+often the item is missed in it. A miss against the clock does not count, for the same reason it does
+not demote. A re-ask in the same session never counts.
+
+Each item keeps a small record — sessions practised since it last stuck, when it first stuck, and
+how many sessions that took — in a new `learning` field per subject. A word forgotten and relearned
+is still one word learned; its practice count starts again, so the message for the relearning tells
+the truth about that time.
+
+**Records from before this had their learning rebuilt once from the attempt archive**, sessions
+recovered from twenty-minute gaps in the timestamps. Complete for a child whose history fits in the
+500-answer window, partial otherwise; the field's presence, even empty, marks it as done. Checked
+against the analysis it replaces: the rebuild finds the same 32 learned words for one child and the
+same seven sessions for *always*.
+
+### The session: a few stuck items at a time, with easy questions between
+
+Changes to the engine, each answering one of the findings:
+
+- **At most five items still being learned (`LEARNING_SET`) are worked on per session.** The rest
+  wait until one of these has stuck. Chosen to keep working on the same few — furthest along first,
+  then most practised — rather than rotating through the pile.
+- **At least two other questions between two hard ones (`KNOWN_BETWEEN`), when there is anything
+  else to ask:** what is due, then new items, then **breathers** — known items (box 4 and up) asked
+  early, untimed. A breather answered right changes nothing, since promoting it on an early answer
+  would retire it ahead of its interval; answered wrong it is a real miss. Breathers never extend a
+  session, they only space it. This is incremental rehearsal, the standard method for drilling facts
+  a child does not know: unknowns among many knowns.
+- **Over the low-box ceiling, new items still come — but only easy ones** (bands predicted at 85% or
+  better). Replaces "nothing new over the ceiling", which left a struggling child with sessions made
+  entirely of what they could not do. An easy item costs one question, fills a square on the grid,
+  and almost never adds to the pile.
+- A session now starts with a warm-up when its first items are stuck ones, since they wait behind
+  two easier questions. Reviews still come before new material.
+
+### Progress the child can see
+
+**The user's request**: direct feedback on facts learned — a chart of progress through the times
+tables, and for spelling something that goes up over time. Both are at the end of every session.
+
+- **Times tables: the whole table as a grid**, one square per fact, coloured known (box 5-6), getting
+  there (3-4), practising (1-2) or not met, with facts learned this session ringed. **Replaces the
+  twelve per-table bars planned under "Multiplication is exempt"** for the child-facing view, for
+  three reasons: every square is a fact, so filling it in rewards the facts themselves instead of
+  adding a game on top of them; the facts still to learn show as themselves — "these six" — where a
+  bar per table would count 7 × 8 twice and hide which facts; and the per-table *estimate* stops
+  moving once every fact has been met, which one child's already has.
+- **Spelling: words learned, stacked by grade, one bar per day played.** The user's own correction
+  shaped this twice. A count of words *known* was rejected as "polluted by what words the system has
+  offered" — most of it is words right on first sight, which measures which words came up. A
+  percentage of each grade's list was rejected because the game deliberately skips grades a child
+  has outgrown: one child would read 7% of kindergarten words, having been asked 6 of 86 while
+  predicted to get 95% of them. Words *learned* — missed, then stuck — counts something the child
+  did. On it the younger child, who looked far behind on words known, was learning as fast as his
+  sibling: 31 words to 28 over the same weeks.
+- **Learned this session, by name, with the sessions each took** ("always · 7 sessions") — on both
+  screens.
+- **Not an average "repetitions to learn" over time.** Measured on the real data, it rose for both
+  children in every subject — not because they were learning worse but because quick words are
+  counted early and hard ones only once they finally stick, weeks later. A trend of it would tell a
+  child he is getting worse when he is not.
+
+The old "where the facts are" list of box counts is gone from both summaries; the grid and the chart
+replace it.
+
+---
+
 ## Audio
 
 Spelling questions are spoken. Decided: **use real human recordings where they exist, synthesis as
@@ -1062,6 +1217,14 @@ Per profile (one per child):
   question 9).
 - **Audio blacklist**: recording ids the kid could not understand. **Stored outside any profile**,
   since the current default is that it is shared — see open question 3.
+- **Learning records** (added 2026-12-12), per subject per child: for each item practised, the
+  sessions it has been practised in since it last stuck, when it first stuck, and how many sessions
+  that took. Never trimmed — at most one small entry per word — because the history it feeds cannot
+  be rebuilt once the attempt archive has rolled past it. Optional in the record: a record without
+  it is one saved before it existed, and the game rebuilds it once from the archive. Adding it did
+  not change the schema version; an older app reading a newer file ignores the field.
+- **A breather marker** on archived attempts: `filler: true` on an answer to a known item asked as a
+  breather rather than because it was due, which changes nothing when right. Written only when true.
 
 Every stored record carries a **schema version**, and so does the export file. Nothing needs
 migrating yet; the point is that the first incompatible change has something to key off instead of
@@ -1281,9 +1444,9 @@ The clock following the box needs no such decision and covers the fluency case a
 
 ### What is not in this game yet
 
-The proficiency chart, the harder/easier control, and the box-count readout beyond the end-of-session
-summary are all build order step 9. The estimator is being fed and the difficulty setting is being
-stored; nothing shows either yet.
+The proficiency chart and the harder/easier control are build order step 9. The estimator is being
+fed and the difficulty setting is being stored; nothing shows either yet. The end of a session now
+shows the times-table grid in place of the old box-count list — see "Progress the child can see".
 
 ---
 
@@ -1364,6 +1527,18 @@ stored; nothing shows either yet.
     with no recording (`to`, `benches`, `halves`, `loaves`, `tomatoes`, `subheading`, `abstract`,
     `deviate`, `foreshadowing`, `legitimate`) and any word whose recordings have all been rejected.
     It would be generated once at build time and committed, like the recordings.
+13. **Should the children see the grade-level estimate at all?** Raised 2026-12-12 while building
+    the child-facing views. "No parent view" was decided early, so the chart was always going to be
+    the kids'. But the estimate answers a parent's question, it wobbles and can fall, and for the
+    younger child it currently reads 31% at grade 4 — the opposite of what the learning-focused
+    views were built to say. The grid and the words-learned chart may be the right thing for the
+    children, with the estimate somewhere a parent goes. Not decided.
+14. **The new session numbers are guesses**, like the 70% target before them: five stuck items at a
+    time, two easier questions between hard ones, 85% as "easy" over the ceiling, twenty minutes as
+    a session gap when rebuilding history. The export that showed the problem is also the baseline:
+    a fresh export after a few weeks should show whether blank answers drop (nearly half of one
+    child's wrong answers), whether stuck facts start sticking (7 of about 20), and whether the pile
+    in the bottom boxes shrinks (16).
 
 ---
 
@@ -1428,6 +1603,12 @@ stored; nothing shows either yet.
 9. **Progress readout.** The proficiency bar chart with its uncertainty and active zone, box counts,
    session accuracy, and the typing-speed trend. Plus the harder/easier control, which is only
    meaningful once the chart exists to show what it does.
+
+   **Partly done 2026-12-12: the child-facing half.** The times-table grid, the words-learned chart
+   and the list of what stuck each session are at the end of every session — see "Progress the
+   child can see". Not built: the grade-level estimate chart, the typing-speed trend, and the
+   harder/easier control. Whether the estimate chart belongs in front of the children at all is
+   open question 13.
 
 The ordering principle: **prove the scheduler and the store with the content type that has no
 external dependencies**, then add the content type that has several.

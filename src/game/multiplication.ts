@@ -80,6 +80,49 @@ export function multiplicationFluencyLimitMs(itemId: string): number {
   return fluencyLimitMs(parseFactId(itemId));
 }
 
+/** Another fact whose answer the child gave instead, as `left × right`. */
+export interface MixUp {
+  readonly left: number;
+  readonly right: number;
+}
+
+/**
+ * When a wrong answer is the answer to a different fact in the same table, that
+ * fact — so the screen can say "48 is 6 × 8".
+ *
+ * This is the commonest kind of wrong answer in real play: in one child's
+ * record, half of all misses were another fact's product from the same table
+ * (6 × 7 answered 54, which is 6 × 9). Two facts tangled together are not
+ * untangled by drilling them more; naming which one the answer belongs to is.
+ *
+ * Only facts sharing a factor with the one asked, since that is the confusion;
+ * 32 for 6 × 7 is 4 × 8, but saying so would explain nothing. When more than
+ * one shares a factor (72 for 6 × 9 is both 6 × 12 and 8 × 9), the one whose
+ * other number is nearest the asked fact's is named — the likelier slip.
+ */
+export function mixUpFor(itemId: string, typed: string): MixUp | null {
+  const trimmed = typed.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const given = Number(trimmed);
+  const { a, b } = parseFactId(itemId);
+  if (given === a * b) return null;
+
+  let best: { fact: MixUp; distance: number } | null = null;
+  for (const [shared, other] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    if (shared === 0 || given % shared !== 0) continue;
+    const k = given / shared;
+    if (k < 1 || k > 12) continue;
+    const distance = Math.abs(k - other);
+    if (best === null || distance < best.distance) {
+      best = { fact: { left: Math.min(shared, k), right: Math.max(shared, k) }, distance };
+    }
+  }
+  return best?.fact ?? null;
+}
+
 /**
  * Whether this answer was quick enough to count as remembered.
  *

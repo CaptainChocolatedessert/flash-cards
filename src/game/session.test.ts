@@ -10,9 +10,20 @@ import {
   applyAttempt,
 } from "../core/index.js";
 import { newRecord } from "../storage/index.js";
-import type { SubjectProgress } from "../storage/index.js";
-import { advance, endSession, startSession, submit, typingSpeed } from "./session.js";
-import type { Response, Session, SessionConfig } from "./session.js";
+import type { Backup, SubjectProgress } from "../storage/index.js";
+import example from "../../examples/flash-cards-progress-2026-12-12.json";
+import type { ItemState } from "../core/index.js";
+import {
+  EASY_FLOOR,
+  LEARNING_SET,
+  advance,
+  backfillLearning,
+  endSession,
+  startSession,
+  submit,
+  typingSpeed,
+} from "./session.js";
+import type { Deck, Response, Session, SessionConfig } from "./session.js";
 import {
   answeredFromMemory,
   correctAnswer,
@@ -43,6 +54,15 @@ function answer(correct: boolean, overrides: Partial<Response> = {}): Response {
     ],
     ...overrides,
   };
+}
+
+/**
+ * An item met in an earlier session, sitting in box 3 and due now: an ordinary
+ * review. Not one still being learned — those are spaced out behind easier
+ * questions, which is tested separately.
+ */
+function dueReview(itemId: string): ItemState {
+  return { ...newItem(itemId, T0 - 5 * DAY), box: 3, dueAt: T0 - DAY, timesSeen: 2, timesCorrect: 2 };
 }
 
 /** Play through, answering each question with `decide`. Returns the finished session. */
@@ -93,12 +113,7 @@ describe("starting a session", () => {
 
   it("asks due reviews before introducing anything new", () => {
     const progress = emptyProgress();
-    const seen = applyAttempt(newItem("3x4", T0 - 5 * DAY), {
-      correct: false,
-      mode: "untimed",
-      at: T0 - 5 * DAY,
-      elapsedMs: 3000,
-    });
+    const seen = dueReview("3x4");
     const withHistory: SubjectProgress = { ...progress, items: { "3x4": seen } };
 
     const session = advance(startSession(withHistory, T0), config(), T0);
@@ -231,12 +246,7 @@ describe("answering", () => {
     // Once an item is in the box system, its result says something about that
     // item's rehearsal state, not about ability on unseen ones.
     const cfg = config();
-    const seen = applyAttempt(newItem("3x4", T0 - 5 * DAY), {
-      correct: false,
-      mode: "untimed",
-      at: T0 - 5 * DAY,
-      elapsedMs: 3000,
-    });
+    const seen = dueReview("3x4");
     const progress: SubjectProgress = { ...emptyProgress(), items: { "3x4": seen } };
 
     let session = advance(startSession(progress, T0), cfg, T0);
@@ -248,7 +258,7 @@ describe("answering", () => {
     expect(session.progress.proficiency.observations).toBe(before.observations);
     expect(session.progress.proficiency.ability).toBe(before.ability);
     // The box still moved — correctness schedules, it just does not rate.
-    expect(session.progress.items["3x4"]?.box).toBe(2);
+    expect(session.progress.items["3x4"]?.box).toBe(4);
   });
 
   it("credits a first exposure to the larger factor's table", () => {
@@ -389,12 +399,7 @@ describe("finishing", () => {
 
   it("does not count facts met in an earlier session as newly introduced", () => {
     const cfg = config();
-    const old = applyAttempt(newItem("3x4", T0 - 5 * DAY), {
-      correct: false,
-      mode: "untimed",
-      at: T0 - 5 * DAY,
-      elapsedMs: 3000,
-    });
+    const old = dueReview("3x4");
     const progress: SubjectProgress = { ...emptyProgress(), items: { "3x4": old } };
 
     let session = advance(startSession(progress, T0), cfg, T0);
@@ -539,5 +544,220 @@ describe("answer checking", () => {
     expect(correctAnswer("7x8")).toBe(56);
     expect(correctAnswer("12x12")).toBe(144);
     expect(correctAnswer("1x9")).toBe(9);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Learning, not just being right — DESIGN.md, "Rewarding learning"
+// ---------------------------------------------------------------------------
+
+/** A deck of the given facts only, all in one band, so nothing else can be introduced. */
+function smallDeck(ids: readonly string[]): Deck {
+  return { itemIds: ids, bandOf: () => "1" };
+}
+
+function smallConfig(ids: readonly string[], extra: Partial<SessionConfig> = {}): SessionConfig {
+  return { deck: smallDeck(ids), model: multiplicationModel(), rng: mulberry32(3), ...extra };
+}
+
+/** Missed in an earlier session and not recovered: due now, still being learned. */
+function stuck(itemId: string, box: 1 | 2 = 1, seen = 1): ItemState {
+  return { ...newItem(itemId, T0 - DAY), box, dueAt: T0 - DAY, timesSeen: seen, timesCorrect: 0 };
+}
+
+/** Known, and not due for a while. */
+function known(itemId: string): ItemState {
+  return { ...newItem(itemId, T0 - DAY), box: 5, dueAt: T0 + 10 * DAY, timesSeen: 1, timesCorrect: 1 };
+}
+
+function withItems(items: readonly ItemState[]): SubjectProgress {
+  return { ...emptyProgress(), items: Object.fromEntries(items.map((s) => [s.itemId, s])) };
+}
+
+describe("learning, not just being right", () => {
+  it("works on at most five stuck items at once, the furthest along and most practised first", () => {
+    const items = [
+      stuck("2x3", 1, 1),
+      stuck("2x4", 1, 9),
+      stuck("2x5", 2, 2),
+      stuck("2x6", 1, 4),
+      stuck("2x7", 1, 3),
+      stuck("2x8", 2, 1),
+      stuck("2x9", 1, 2),
+      stuck("2x11", 1, 1),
+    ];
+    const session = startSession(withItems(items), T0);
+    expect(session.queue).toHaveLength(LEARNING_SET);
+    expect(new Set(session.queue)).toEqual(new Set(["2x5", "2x8", "2x4", "2x6", "2x7"]));
+  });
+
+  it("spaces stuck items out with known ones as breathers, and the breathers do not extend the session", () => {
+    const ids = ["3x3", "3x4", "3x5", "4x4", "4x5", "4x6", "4x7", "4x8", "4x9"];
+    const items = [stuck("3x3"), stuck("3x4"), stuck("3x5"), ...ids.slice(3).map(known)];
+    const cfg = smallConfig(ids);
+    let session = advance(startSession(withItems(items), T0), cfg, T0);
+    const pattern: string[] = [];
+    let i = 0;
+    while (session.current !== null && i < 30) {
+      pattern.push(session.current.filler ? "F" : "H");
+      session = submit(session, cfg, answer(true), T0 + i * 1000);
+      session = advance(session, cfg, T0 + i * 1000);
+      i += 1;
+    }
+    expect(pattern.join("")).toBe("FFHFFHFFH");
+  });
+
+  it("leaves a breather alone when it is answered right", () => {
+    const ids = ["3x3", "4x4"];
+    const cfg = smallConfig(ids);
+    let session = advance(startSession(withItems([stuck("3x3"), known("4x4")]), T0), cfg, T0);
+    expect(session.current?.itemId).toBe("4x4");
+    expect(session.current?.filler).toBe(true);
+    expect(session.current?.mode).toBe("untimed");
+    session = submit(session, cfg, answer(true), T0 + 1000);
+    expect(session.progress.items["4x4"]).toEqual(known("4x4"));
+    expect(session.progress.attempts.at(-1)?.filler).toBe(true);
+  });
+
+  it("treats a breather answered wrong as a real miss", () => {
+    const ids = ["3x3", "4x4"];
+    const cfg = smallConfig(ids);
+    let session = advance(startSession(withItems([stuck("3x3"), known("4x4")]), T0), cfg, T0);
+    session = submit(session, cfg, answer(false), T0 + 1000);
+    expect(session.progress.items["4x4"]?.box).toBe(1);
+    expect(session.queue).toContain("4x4");
+  });
+
+  it("marks a miss coming back as a repeat, and scores only first asks", () => {
+    const cfg = smallConfig(["3x4"]);
+    let session = advance(startSession(emptyProgress(), T0), cfg, T0);
+    expect(session.current?.repeat).toBe(false);
+    session = submit(session, cfg, answer(false), T0 + 1000);
+    session = advance(session, cfg, T0 + 1000);
+    expect(session.current?.itemId).toBe("3x4");
+    expect(session.current?.repeat).toBe(true);
+    session = submit(session, cfg, answer(true), T0 + 2000);
+
+    expect(session.asked).toBe(2);
+    expect(session.correct).toBe(1);
+    expect(session.firstAsks).toBe(1);
+    expect(session.firstAsksCorrect).toBe(0);
+    // Right straight after being shown it is not learning.
+    expect(session.lastLearned).toBeNull();
+  });
+
+  /** One session: ask whatever comes, answering with `responses` in turn, then close it. */
+  function sessionAt(
+    progress: SubjectProgress,
+    cfg: SessionConfig,
+    at: number,
+    responses: readonly Response[],
+  ): { session: Session; progress: SubjectProgress } {
+    let session = advance(startSession(progress, at), cfg, at);
+    for (const [i, r] of responses.entries()) {
+      if (session.current === null) break;
+      session = submit(session, cfg, r, at + (i + 1) * 1000);
+      session = advance(session, cfg, at + (i + 1) * 1000);
+    }
+    return { session, progress: endSession(session, at + 60_000).progress };
+  }
+
+  it("counts an item learned when it is right first time in a later session, and says how many sessions it took", () => {
+    const cfg = smallConfig(["3x4"]);
+    const one = sessionAt(emptyProgress(), cfg, T0, [answer(false), answer(false), answer(true)]);
+    // Missed twice in one session: that is one session of practice, not two.
+    expect(one.progress.learning?.["3x4"]?.sessions).toBe(1);
+    expect(one.session.learned).toEqual([]);
+
+    const two = sessionAt(one.progress, cfg, T0 + 2 * DAY, [answer(false), answer(true)]);
+    expect(two.progress.learning?.["3x4"]?.sessions).toBe(2);
+    expect(two.session.learned).toEqual([]);
+
+    const three = sessionAt(two.progress, cfg, T0 + 4 * DAY, [answer(true)]);
+    expect(three.session.learned).toEqual([{ itemId: "3x4", after: 2 }]);
+    const track = three.progress.learning?.["3x4"];
+    expect(track?.learnedAt).toBeGreaterThan(T0 + 4 * DAY);
+    expect(track?.learnedAfter).toBe(2);
+    expect(track?.sessions).toBe(0);
+  });
+
+  it("counts a right answer too slow to be remembered as practice, not learning", () => {
+    const cfg = smallConfig(["7x8"], { fluencyLimitMs: () => 3000 });
+    const slow = answer(true, { elapsedMs: 9000 });
+    const one = sessionAt(emptyProgress(), cfg, T0, [slow]);
+    expect(one.progress.learning?.["7x8"]?.sessions).toBe(1);
+    expect(one.progress.items["7x8"]?.box).toBe(1);
+
+    const two = sessionAt(one.progress, cfg, T0 + DAY, [answer(true, { elapsedMs: 1500 })]);
+    expect(two.session.learned).toEqual([{ itemId: "7x8", after: 1 }]);
+  });
+
+  it("keeps the first learning date when a forgotten item is learned again", () => {
+    const cfg = smallConfig(["3x4"]);
+    const one = sessionAt(emptyProgress(), cfg, T0, [answer(false), answer(true)]);
+    const two = sessionAt(one.progress, cfg, T0 + 2 * DAY, [answer(true)]);
+    const firstLearned = two.progress.learning?.["3x4"]?.learnedAt;
+    expect(firstLearned).not.toBeNull();
+
+    // Box 3 comes back in three days. Forgotten, then got back.
+    const three = sessionAt(two.progress, cfg, T0 + 6 * DAY, [answer(false), answer(true)]);
+    const four = sessionAt(three.progress, cfg, T0 + 8 * DAY, [answer(true)]);
+    expect(four.session.learned).toEqual([{ itemId: "3x4", after: 1 }]);
+    expect(four.progress.learning?.["3x4"]?.learnedAt).toBe(firstLearned);
+    expect(four.progress.learning?.["3x4"]?.learnedAfter).toBe(1);
+  });
+
+  it("over the ceiling, brings in only items the child is very likely to know", () => {
+    const cfg = config(7);
+    const pile = multiplicationDeck()
+      .itemIds.filter((id) => Number(id.split("x")[1]) >= 7)
+      .slice(0, LOW_BOX_CEILING + 1)
+      .map((id) => stuck(id));
+    let session = advance(startSession(withItems(pile), T0), cfg, T0);
+    let introducedSeen = 0;
+    for (let i = 0; i < 40 && session.current !== null; i += 1) {
+      const q = session.current;
+      if (q.firstExposure) {
+        introducedSeen += 1;
+        expect(predict(session.progress.proficiency, cfg.model, q.band)).toBeGreaterThanOrEqual(
+          EASY_FLOOR,
+        );
+      }
+      session = submit(session, cfg, answer(true), T0 + i * 1000);
+      session = advance(session, cfg, T0 + i * 1000);
+    }
+    expect(introducedSeen).toBeGreaterThan(0);
+  });
+});
+
+describe("rebuilding learning from the archive", () => {
+  it("recovers learned words and session counts from a real export", () => {
+    const profiles = (example as unknown as Backup).profiles;
+    const a = profiles.find((p) => p.profile.name === "Child A");
+    const b = profiles.find((p) => p.profile.name === "Child B");
+    const learnedIn = (p: SubjectProgress): number =>
+      Object.values(backfillLearning(p).learning ?? {}).filter((t) => t.learnedAt !== null).length;
+
+    // Child A's whole spelling history is inside the archive, so this is complete.
+    expect(learnedIn(a!.subjects.spelling)).toBe(32);
+    // "always": missed in seven sessions, then right first time on 10 December.
+    expect(backfillLearning(b!.subjects.spelling).learning?.["always"]?.learnedAfter).toBe(7);
+  });
+
+  it("runs once: a subject that already has learning records is left alone", () => {
+    const already: SubjectProgress = { ...emptyProgress(), learning: {} };
+    expect(backfillLearning(already)).toBe(already);
+  });
+
+  it("does not count a miss against the clock as practice", () => {
+    const progress: SubjectProgress = {
+      ...emptyProgress(),
+      learning: undefined,
+      attempts: [
+        { itemId: "3x4", band: "4", firstExposure: false, correct: false, mode: "timed", at: T0, elapsedMs: 2000, answer: "14", keystrokes: [] },
+        { itemId: "3x4", band: "4", firstExposure: false, correct: true, mode: "timed", at: T0 + DAY, elapsedMs: 2000, answer: "12", keystrokes: [] },
+      ],
+    };
+    expect(backfillLearning(progress).learning).toEqual({});
   });
 });

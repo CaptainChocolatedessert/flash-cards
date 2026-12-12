@@ -368,6 +368,109 @@ input.answer-word {
   text-underline-offset: 0.2em;
 }
 
+/* --- feedback lines -------------------------------------------------------- */
+
+/* A message meant to be read — "That one's yours now." — so plain text colour
+   and a reading size, not the muted small print of the other lines. */
+.feedback .feedback-note {
+  font-size: 1.15rem;
+  color: CanvasText;
+  max-width: 30rem;
+}
+
+/* What they said, on its own small line above the right answer. */
+.feedback .feedback-aside {
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+
+/* The right fact in full, on its own line: "7 × 8 = 56". */
+.feedback .feedback-fact {
+  font-size: clamp(2.2rem, 10vw, 3.5rem);
+  color: inherit;
+  margin: 0.1rem 0 0.25rem;
+}
+
+/* The copy step, which replaces the Next button after a miss. */
+.feedback .copy-prompt {
+  font-size: 1.15rem;
+  color: CanvasText;
+  margin: 0.75rem 0 0.5rem;
+}
+
+.copy-step form {
+  justify-content: center;
+}
+
+.feedback .copy-step button {
+  margin-top: 0;
+}
+
+.feedback .copy-hint {
+  font-size: 1rem;
+  min-height: 1.6em;
+  margin-top: 0.35rem;
+}
+
+/* --- the spelling comparison ----------------------------------------------- */
+
+/* What was typed above the word, one letter per column, so the eye runs
+   straight down to the difference. Monospace, so every column is one width. */
+.spell-compare {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.2rem 0.9rem;
+  justify-content: center;
+  align-items: baseline;
+}
+
+.spell-label {
+  font-size: 0.95rem;
+  color: var(--muted);
+  text-align: right;
+}
+
+.spell-letters {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 1.9rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.spell-typed {
+  color: var(--muted);
+}
+
+.spell-word {
+  color: CanvasText;
+}
+
+/* No gap between cells, so a run of highlighted letters reads as one band. */
+.spell-cell {
+  display: inline-block;
+  width: 1.15ch;
+  text-align: center;
+}
+
+/* A letter they wrote that is wrong or extra. */
+.spell-wrong {
+  color: color-mix(in srgb, crimson 70%, currentColor);
+  text-decoration: line-through;
+}
+
+/* A letter in the word that they missed or got wrong: the one to learn. */
+.spell-fix {
+  color: color-mix(in srgb, green 70%, CanvasText);
+  background: color-mix(in srgb, green 18%, transparent);
+  border-radius: 0.2em;
+}
+
+/* Where a letter is missing from what they typed. */
+.spell-typed .spell-gap {
+  height: 0.9em;
+  border-bottom: 2px dotted color-mix(in srgb, crimson 70%, currentColor);
+}
+
 .boxes {
   list-style: none;
   padding: 0;
@@ -376,6 +479,211 @@ input.answer-word {
   gap: 0.25rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* --- progress at the end of a session --------------------------------------- */
+
+/* Fixed colours that read on both light and dark pages. Teal for known, deepening
+   with difficulty in the spelling chart; amber for facts still being practised. */
+:root {
+  --known: #1d9e75;
+  --getting: #9fe1cb;
+  --practising: #ef9f27;
+  --fact-cell: 1.55rem;
+}
+
+.fact-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 2rem;
+  justify-content: center;
+  align-items: flex-start;
+  margin: 0.5rem 0 1rem;
+}
+
+.fact-grid {
+  display: grid;
+  gap: 2px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fact-head {
+  width: var(--fact-cell);
+  height: var(--fact-cell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.fact-cell,
+.fact-swatch {
+  width: var(--fact-cell);
+  height: var(--fact-cell);
+  border-radius: 3px;
+}
+
+.fact-known {
+  background: var(--known);
+}
+
+.fact-getting {
+  background: var(--getting);
+}
+
+.fact-practising {
+  background: var(--practising);
+}
+
+.fact-unmet {
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+/* Learned this session: a ring, so today's progress shows up on the map. */
+.fact-fresh,
+.fact-fresh-swatch {
+  outline: 2px solid CanvasText;
+  outline-offset: 1px;
+}
+
+.fact-legend {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.fact-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.fact-legend .fact-swatch {
+  width: 1rem;
+  height: 1rem;
+}
+
+.fact-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.learned-chart-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 0.5rem 0 1rem;
+}
+
+.learned-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  height: 11rem;
+  min-width: 16rem;
+  max-width: 30rem;
+  flex: 1;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 1.4rem;
+  position: relative;
+}
+
+.learned-column {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  position: relative;
+}
+
+.learned-total {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stacked easiest at the bottom: the harder grades sit on top, where the eye
+   lands, and are the part that should be growing. */
+.learned-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  overflow: hidden;
+}
+
+.learned-seg {
+  display: block;
+  min-height: 2px;
+}
+
+.learned-date {
+  position: absolute;
+  bottom: -1.3rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.7rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.learned-g0 { background: #9fe1cb; }
+.learned-g1 { background: #5dcaa5; }
+.learned-g2 { background: #1d9e75; }
+.learned-g3 { background: #0f6e56; }
+.learned-g4 { background: #04342c; box-shadow: inset 0 0 0 1px var(--edge); }
+
+.learned-legend {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.learned-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.learned-swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 3px;
+}
+
+.learned-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.learned-chip {
+  padding: 0.25rem 0.7rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--known) 18%, transparent);
+  font-size: 1.05rem;
+}
+
+.learned-after {
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 /* --- credits ------------------------------------------------------------- */

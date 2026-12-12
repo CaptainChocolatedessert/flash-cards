@@ -26,7 +26,9 @@ import {
   requeueMissed,
   SESSION_REINSERT_GAP,
   targetSuccess,
+  TIMED_FROM_BOX,
   timingMode,
+  wasFluent,
 } from "../core/index.js";
 import type {
   AttemptResult,
@@ -37,7 +39,7 @@ import type {
   TimingMode,
 } from "../core/index.js";
 import { appendAttempt, appendSession } from "../storage/index.js";
-import type { Keystroke, SubjectProgress } from "../storage/index.js";
+import type { Keystroke, LearningTrack, SubjectProgress } from "../storage/index.js";
 
 /**
  * What a subject offers. The engine never learns what an item id means — for
@@ -99,6 +101,26 @@ export interface Question {
    * reproducible end to end.
    */
   readonly presentationRoll: number;
+  /**
+   * Already asked earlier in this session — in practice, a miss coming back.
+   *
+   * The child has just been shown the answer, so getting it right now is
+   * short-term memory rather than learning. The screen says so, and it neither
+   * earns the emoji nor counts in the score.
+   */
+  readonly repeat: boolean;
+  /**
+   * A known item asked as a breather between two hard ones, not because it was
+   * due. A right answer changes nothing about it; a wrong one is a real miss.
+   */
+  readonly filler: boolean;
+}
+
+/** Something that stuck: not answered well in one session, right first time in a later one. */
+export interface LearnedEvent {
+  readonly itemId: string;
+  /** How many sessions it was practised in first. Null when that is not known. */
+  readonly after: number | null;
 }
 
 /** What the screen hands back when the child submits. */
@@ -137,14 +159,81 @@ export interface Session {
    */
   readonly correctChars: number;
   readonly typingMs: number;
+  /** Every item asked so far this session, so a re-ask can be recognised as one. */
+  readonly askedIds: readonly string[];
+  /**
+   * Questions asked and answered right, counting each item's first ask in the
+   * session only. This is the score the child sees: a miss coming back and
+   * answered from short-term memory is not a second right answer.
+   *
+   * `asked` and `correct` above still count everything, and are what the stored
+   * session summary keeps.
+   */
+  readonly firstAsks: number;
+  readonly firstAsksCorrect: number;
+  /** What stuck this session, in order. */
+  readonly learned: readonly LearnedEvent[];
+  /** Whether the answer just submitted made something stick. Cleared by the next answer. */
+  readonly lastLearned: LearnedEvent | null;
+  /**
+   * Questions since the last one on an item still being learned. Drives the
+   * spacing of hard items — see `KNOWN_BETWEEN`.
+   */
+  readonly sinceHard: number;
 }
 
 /** Everything the readout at the end of a session shows. */
 export interface SessionOutcome {
   readonly asked: number;
   readonly correct: number;
+  /** First asks only, the same score the child saw during the session. */
+  readonly firstAsks: number;
+  readonly firstAsksCorrect: number;
   readonly introduced: number;
+  readonly learned: readonly LearnedEvent[];
   readonly progress: SubjectProgress;
+}
+
+/**
+ * How many items still being learned are worked on in one session.
+ *
+ * The rest wait, untouched, until one of these has stuck. A child with sixteen
+ * facts they cannot do, all coming up every session and each one coming back
+ * after every miss, spends the session failing — two answers in three, in one
+ * real case — and a child failing that often looks for a way out rather than at
+ * the answer. Five at a time is learnable where sixteen is not. See DESIGN.md,
+ * "Rewarding learning, not just being right".
+ */
+export const LEARNING_SET = 5;
+
+/**
+ * How many other questions, at least, come between two questions on items still
+ * being learned — when there is something else to ask.
+ *
+ * The standard method for drilling facts a child does not know (incremental
+ * rehearsal) puts a few unknowns among many knowns: success keeps the child
+ * going, and each unknown gets spaced recall rather than back-to-back failure.
+ * The others come from what is due, then easy new items, then known items asked
+ * as breathers.
+ */
+export const KNOWN_BETWEEN = 2;
+
+/**
+ * Over the low-box ceiling, new items still come in, but only easy ones.
+ *
+ * The governor stops new *hard* material while unfinished business piles up,
+ * which is right. But stopping everything left a struggling child with nothing
+ * new and nothing they could do — sessions made entirely of the facts they were
+ * stuck on. Items the child will almost certainly know cost one question each,
+ * fill the progress grid, and add almost nothing to the pile.
+ */
+export const EASY_TARGET = 0.92;
+/** No band predicted below this is drawn from while over the ceiling. */
+export const EASY_FLOOR = 0.85;
+
+/** Asked before, and not yet past box 2: missed, or for times tables too slow, and not since recovered. */
+export function isLearning(state: ItemState): boolean {
+  return state.timesSeen > 0 && state.box <= 2;
 }
 
 // ---------------------------------------------------------------------------
@@ -156,15 +245,34 @@ function states(progress: SubjectProgress): ItemState[] {
 }
 
 /**
- * A new session: everything already due, soonest first.
+ * Which items still being learned get worked on this session: at most
+ * `LEARNING_SET` of them.
+ *
+ * Chosen to keep working on the same few until they stick rather than rotating
+ * through the pile: the ones furthest along first (box 2 before box 1), then the
+ * ones practised most. Ordering by due time instead would cycle a different five
+ * in every session, which is the pile again, just slower.
+ */
+function workingSet(learning: readonly ItemState[]): Set<string> {
+  const ordered = [...learning].sort(
+    (a, b) => b.box - a.box || b.timesSeen - a.timesSeen || a.itemId.localeCompare(b.itemId),
+  );
+  return new Set(ordered.slice(0, LEARNING_SET).map((s) => s.itemId));
+}
+
+/**
+ * A new session: everything already due, soonest first — except that only
+ * `LEARNING_SET` of the items still being learned are included. The rest wait.
  *
  * New items are not put in the queue here. They are introduced one at a time,
  * on demand, once the review queue is empty — see `advance`.
  */
 export function startSession(progress: SubjectProgress, now: number): Session {
+  const due = dueItems(states(progress), now);
+  const working = workingSet(due.filter(isLearning));
   return {
     progress,
-    queue: dueItems(states(progress), now).map((s) => s.itemId),
+    queue: due.filter((s) => !isLearning(s) || working.has(s.itemId)).map((s) => s.itemId),
     current: null,
     asked: 0,
     correct: 0,
@@ -172,6 +280,12 @@ export function startSession(progress: SubjectProgress, now: number): Session {
     startedAt: now,
     correctChars: 0,
     typingMs: 0,
+    askedIds: [],
+    firstAsks: 0,
+    firstAsksCorrect: 0,
+    learned: [],
+    lastLearned: null,
+    sinceHard: 0,
   };
 }
 
@@ -196,8 +310,9 @@ function unseenByBand(progress: SubjectProgress, deck: Deck): Map<BandId, string
  * Bring one new item in, or null if nothing should come in right now.
  *
  * Two separate gates, kept separate on purpose (DESIGN.md, "How many new words"):
- * the governor decides *whether* — nothing new while too many items are still
- * churning in the low boxes — and the weighting decides *where from*.
+ * the governor decides *what kind* — nothing new and hard while too many items
+ * are still churning in the low boxes, only easy items then — and the weighting
+ * decides *where from*.
  *
  * The weighting is used for multiplication too, which departs from the original
  * "multiplication is exempt" note. The exemption was about not *building* an
@@ -207,8 +322,8 @@ function unseenByBand(progress: SubjectProgress, deck: Deck): Map<BandId, string
  * games, which a fixed order would not.
  */
 function introduce(session: Session, config: SessionConfig, now: number): Session | null {
-  const slots = introductionSlots(lowBoxCount(states(session.progress)));
-  if (slots <= 0) return null;
+  // Over the ceiling, only easy items come in — see `EASY_TARGET`.
+  const easyOnly = introductionSlots(lowBoxCount(states(session.progress))) <= 0;
 
   const unseen = unseenByBand(session.progress, config.deck);
   if (unseen.size === 0) return null;
@@ -220,8 +335,8 @@ function introduce(session: Session, config: SessionConfig, now: number): Sessio
     session.progress.proficiency,
     config.model,
     available,
-    targetSuccess(session.progress.difficulty),
-  );
+    easyOnly ? EASY_TARGET : targetSuccess(session.progress.difficulty),
+  ).map((w) => (easyOnly && w.p < EASY_FLOOR ? { ...w, weight: 0 } : w));
   const band = chooseBand(weights, config.rng);
   if (band === null) return null;
 
@@ -245,16 +360,46 @@ function introduce(session: Session, config: SessionConfig, now: number): Sessio
 // Asking
 // ---------------------------------------------------------------------------
 
-function questionFor(session: Session, config: SessionConfig, itemId: string): Question | null {
+function questionFor(
+  session: Session,
+  config: SessionConfig,
+  itemId: string,
+  filler = false,
+): Question | null {
   const state = session.progress.items[itemId];
   if (state === undefined) return null;
   return {
     itemId,
     band: config.deck.bandOf(itemId),
-    mode: timingMode(state.box),
+    // A breather is never against the clock: it is there to be an easy win,
+    // and a timer is the opposite of that.
+    mode: filler ? "untimed" : timingMode(state.box),
     firstExposure: isFirstExposure(state),
     presentationRoll: config.rng(),
+    repeat: session.askedIds.includes(itemId),
+    filler,
   };
+}
+
+/** Whether the queued item is one the child is still learning. */
+function isHard(session: Session, itemId: string): boolean {
+  const state = session.progress.items[itemId];
+  return state !== undefined && isLearning(state);
+}
+
+/**
+ * A known item to ask as a breather, or null if there is none.
+ *
+ * Known means box 4 and up — where the game already treats an item as
+ * effectively learned. Never one already asked this session, and never one that
+ * is due (that one is in the queue already, and asked properly).
+ */
+function pickFiller(session: Session, config: SessionConfig): string | null {
+  const known = states(session.progress).filter(
+    (s) => s.box >= TIMED_FROM_BOX && !session.askedIds.includes(s.itemId) && !session.queue.includes(s.itemId),
+  );
+  if (known.length === 0) return null;
+  return known[Math.floor(config.rng() * known.length)]?.itemId ?? null;
 }
 
 /**
@@ -288,10 +433,29 @@ export function advance(session: Session, config: SessionConfig, now: number): S
     topped = next;
   }
 
-  const [next, ...rest] = topped.queue;
+  const next = topped.queue[0];
   if (next === undefined) return { ...topped, current: null };
 
-  const question = questionFor(topped, config, next);
+  // Spacing the hard ones out. If the next item is one still being learned and
+  // the child has not had `KNOWN_BETWEEN` other questions since the last one,
+  // ask something else first: anything already queued that is not hard, or
+  // failing that a known item as a breather. If there is nothing, the hard one
+  // goes ahead — spacing is a preference, never a reason to stall.
+  let pick = 0;
+  if (isHard(topped, next) && topped.sinceHard < KNOWN_BETWEEN) {
+    const easier = topped.queue.findIndex((id) => !isHard(topped, id));
+    if (easier > 0) {
+      pick = easier;
+    } else {
+      const filler = pickFiller(topped, config);
+      const question = filler === null ? null : questionFor(topped, config, filler, true);
+      if (question !== null) return { ...topped, current: question };
+    }
+  }
+
+  const itemId = topped.queue[pick] ?? next;
+  const rest = topped.queue.filter((_, i) => i !== pick);
+  const question = questionFor(topped, config, itemId);
   // A queued id with no state is not reachable today; skipping rather than
   // throwing means a damaged record costs one question, not the session.
   if (question === null) return advance({ ...topped, queue: rest }, config, now);
@@ -335,12 +499,27 @@ export function submit(
 
   const fluencyLimit = config.fluencyLimitMs?.(question.itemId) ?? null;
 
+  // A breather answered right changes nothing: it was asked early, on purpose,
+  // and promoting it on that answer would retire it ahead of its interval. A
+  // breather answered wrong is a real miss and is treated as one.
+  const scheduled =
+    question.filler && response.correct ? state : applyAttempt(state, attempt, fluencyLimit);
+
+  const { track, learned } = trackLearning(
+    session.progress.learning?.[question.itemId],
+    state,
+    question,
+    response.correct && wasFluent(attempt, fluencyLimit),
+    session.startedAt,
+    now,
+  );
+
   let progress: SubjectProgress = {
     ...session.progress,
-    items: {
-      ...session.progress.items,
-      [question.itemId]: applyAttempt(state, attempt, fluencyLimit),
-    },
+    items: { ...session.progress.items, [question.itemId]: scheduled },
+    ...(track === null
+      ? {}
+      : { learning: { ...session.progress.learning, [question.itemId]: track } }),
   };
 
   if (question.firstExposure) {
@@ -365,6 +544,7 @@ export function submit(
     elapsedMs: response.elapsedMs,
     answer: response.answer,
     keystrokes: response.keystrokes,
+    ...(question.filler ? { filler: true } : {}),
   });
 
   // A missed item comes back within the session, far enough away that answering
@@ -380,6 +560,8 @@ export function submit(
     response.correct &&
     (config.countsTowardTyping?.(question.itemId) ?? true);
 
+  const first = !question.repeat;
+
   return {
     ...session,
     progress,
@@ -389,6 +571,138 @@ export function submit(
     correct: session.correct + (response.correct ? 1 : 0),
     correctChars: session.correctChars + (counted ? response.answer.trim().length : 0),
     typingMs: session.typingMs + (counted ? response.elapsedMs : 0),
+    askedIds: first ? [...session.askedIds, question.itemId] : session.askedIds,
+    firstAsks: session.firstAsks + (first ? 1 : 0),
+    firstAsksCorrect: session.firstAsksCorrect + (first && response.correct ? 1 : 0),
+    learned: learned === null ? session.learned : [...session.learned, learned],
+    lastLearned: learned,
+    sinceHard: isLearning(state) ? 0 : session.sinceHard + 1,
+  };
+}
+
+/**
+ * A gap longer than this between two answers starts a new session, when
+ * sessions have to be recovered from the archive. The archive does not record
+ * which session an answer belonged to, and play is in sittings: a pause of
+ * twenty minutes is a break, not thinking time.
+ */
+export const SESSION_GAP_MS = 20 * 60 * 1000;
+
+/**
+ * Work out the learning records for a subject saved before they existed, from
+ * whatever the attempt archive still holds. Runs once: a subject that already
+ * has a `learning` field, even an empty one, is returned unchanged.
+ *
+ * The same rules as `trackLearning`, read from history instead of live. Two
+ * differences, both forced by the archive. Sessions are recovered from gaps in
+ * the timestamps. And an item counts as being learned only once the archive has
+ * seen it go wrong — anything that went wrong before the archive's window began
+ * is invisible, so its practice count, and sometimes its learning, are missing.
+ * The rebuilt history is as complete as the window: all of it for a child with
+ * fewer than 500 answers, the most recent part for one with more.
+ */
+export function backfillLearning(
+  progress: SubjectProgress,
+  fluencyLimitMs?: (itemId: string) => number,
+): SubjectProgress {
+  if (progress.learning !== undefined) return progress;
+
+  const learning: Record<string, LearningTrack> = {};
+  const askedThisSession = new Set<string>();
+  let sessionAt = 0;
+  let previousAt = Number.NEGATIVE_INFINITY;
+
+  for (const a of progress.attempts) {
+    if (a.at - previousAt > SESSION_GAP_MS) {
+      sessionAt = a.at;
+      askedThisSession.clear();
+    }
+    previousAt = a.at;
+    const repeat = askedThisSession.has(a.itemId);
+    askedThisSession.add(a.itemId);
+
+    const track = learning[a.itemId] ?? NO_TRACK;
+    const limit = fluencyLimitMs?.(a.itemId) ?? null;
+    const good = a.correct && (limit === null || a.elapsedMs <= limit);
+
+    if (!good) {
+      if (a.mode === "timed" || track.lastSessionAt === sessionAt) continue;
+      learning[a.itemId] = { ...track, sessions: track.sessions + 1, lastSessionAt: sessionAt };
+    } else if (!repeat && a.filler !== true && track.sessions > 0) {
+      const firstTime = track.learnedAt === null;
+      learning[a.itemId] = {
+        ...track,
+        sessions: 0,
+        learnedAt: firstTime ? a.at : track.learnedAt,
+        learnedAfter: firstTime ? track.sessions : track.learnedAfter,
+      };
+    }
+  }
+
+  return { ...progress, learning };
+}
+
+const NO_TRACK: LearningTrack = {
+  sessions: 0,
+  lastSessionAt: null,
+  learnedAt: null,
+  learnedAfter: null,
+};
+
+/**
+ * Update an item's learning record for one answer. Returns the new record, or
+ * null when nothing changed, and the event if this answer made the item stick.
+ *
+ * **Practice** is a session in which the item was asked and not answered well —
+ * a miss, or a right answer too slow to count as remembered. It counts once per
+ * session however many times the item comes back in it. A timed miss does not
+ * count, for the same reason it does not demote: it is not evidence of a gap.
+ *
+ * **Sticking** is an item still being learned answered well on its first ask in
+ * a later session. Not a breather, and not a repeat: a re-ask in the same
+ * session comes straight after being shown the answer. `learnedAt` records the
+ * first time only, so a word forgotten and relearned is still one word learned;
+ * the practice count starts again, so the message for the relearning tells the
+ * truth about how long *that* took.
+ *
+ * An item can be in the low boxes with no practice on record — it got there
+ * before this was tracked, or before the archive reaches. It still sticks when
+ * it sticks; the count is just not known.
+ */
+function trackLearning(
+  existing: LearningTrack | undefined,
+  state: ItemState,
+  question: Question,
+  good: boolean,
+  sessionAt: number,
+  now: number,
+): { track: LearningTrack | null; learned: LearnedEvent | null } {
+  const track = existing ?? NO_TRACK;
+
+  if (!good) {
+    if (question.mode === "timed" || track.lastSessionAt === sessionAt) {
+      return { track: null, learned: null };
+    }
+    return {
+      track: { ...track, sessions: track.sessions + 1, lastSessionAt: sessionAt },
+      learned: null,
+    };
+  }
+
+  if (!isLearning(state) || question.repeat || question.filler) {
+    return { track: null, learned: null };
+  }
+
+  const after = track.sessions > 0 ? track.sessions : null;
+  const firstTime = track.learnedAt === null;
+  return {
+    track: {
+      ...track,
+      sessions: 0,
+      learnedAt: firstTime ? now : track.learnedAt,
+      learnedAfter: firstTime ? after : track.learnedAfter,
+    },
+    learned: { itemId: question.itemId, after },
   };
 }
 
@@ -430,7 +744,15 @@ export function endSession(session: Session, now: number): SessionOutcome {
   const progress = forgetUnasked(session.progress);
 
   if (session.asked === 0) {
-    return { asked: 0, correct: 0, introduced: 0, progress };
+    return {
+      asked: 0,
+      correct: 0,
+      firstAsks: 0,
+      firstAsksCorrect: 0,
+      introduced: 0,
+      learned: [],
+      progress,
+    };
   }
 
   // Only the introductions the child actually reached count — the rest were
@@ -442,7 +764,10 @@ export function endSession(session: Session, now: number): SessionOutcome {
   return {
     asked: session.asked,
     correct: session.correct,
+    firstAsks: session.firstAsks,
+    firstAsksCorrect: session.firstAsksCorrect,
     introduced,
+    learned: session.learned,
     progress: appendSession(progress, {
       startedAt: session.startedAt,
       endedAt: now,
