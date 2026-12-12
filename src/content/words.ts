@@ -18,6 +18,8 @@ import { spellingModel } from "../core/index.js";
 import type { BandId, ProficiencyModel } from "../core/index.js";
 import type { Deck } from "../game/index.js";
 import raw from "./word-lists.json";
+import sentenceData from "./sentences.json";
+import { ALTERNATE_SPELLINGS, SOUND_ALIKE_GROUPS } from "./sound-alikes.js";
 
 /**
  * Kindergarten is band "0".
@@ -46,9 +48,8 @@ export interface SpellingWord {
   readonly word: string;
   readonly band: BandId;
   /**
-   * Set names, e.g. "Homophones". Carried because the homophone and
-   * commonly-confused sets are exactly the words that cannot be disambiguated by
-   * audio alone, and so are what the cloze-sentence feature needs.
+   * Set names, e.g. "Homophones". Carried because every word in the homophone
+   * and commonly-confused sets is asked with a sentence — see `needsContext`.
    */
   readonly sets: readonly string[];
 }
@@ -130,42 +131,152 @@ export function wordsInSet(name: string): SpellingWord[] {
   return spellingWords().filter((w) => w.sets.includes(name));
 }
 
+// ---------------------------------------------------------------------------
+// Words that need a sentence
+// ---------------------------------------------------------------------------
+
 /**
- * The sets whose words a spoken prompt cannot distinguish.
+ * The sets that need a sentence whatever their words sound like.
  *
- * Two of them, not one: `their`/`there` sit in "Homophones" at grade 4, while
- * `principal`/`principle` and `stationary`/`stationery` sit in "Commonly
- * confused" at grade 7. Both are the same problem — saying the word aloud does
- * not say which word it is.
+ * "Homophones" is grade 4, "Commonly confused" is grade 7. Most of their words
+ * are also in a sound-alike group, but "Commonly confused" also holds pairs that
+ * are confused in *meaning* rather than sound — `among`/`between`, `lay`/`lie`
+ * — and a sentence is the whole point of practising those.
  */
 const CONTEXT_REQUIRED_SETS: readonly string[] = ["Homophones", "Commonly confused"];
 
+/** The gap in a sentence where the word goes. */
+export const BLANK = "___";
+
+/** Hand-written, two per word. See DESIGN.md, "Cloze sentences". */
+const SENTENCES: Readonly<Record<string, readonly string[]>> = sentenceData;
+
+let partnerMap: Map<string, ReadonlySet<string>> | null = null;
+
 /**
- * Words that cannot be asked by audio alone and need a sentence with the word
- * blanked out. See DESIGN.md, "Cloze sentences — the homophone answer": this is
- * the set that makes the feature necessary, and the one a hand-written fallback
- * would have to cover if a sentence corpus proves unworkable.
+ * Every spelling a word could be mistaken for, by sound.
+ *
+ * The union of every group it appears in, without the word itself. Groups are
+ * not transitive — `read` sounds like `red` and like `reed`, but `red` does not
+ * sound like `reed` — so this is computed per word rather than by merging
+ * groups.
  */
-export function wordsNeedingContext(): SpellingWord[] {
-  return spellingWords().filter((w) => w.sets.some((s) => CONTEXT_REQUIRED_SETS.includes(s)));
+export function soundAlikesOf(word: string): readonly string[] {
+  if (partnerMap === null) {
+    const map = new Map<string, Set<string>>();
+    for (const group of SOUND_ALIKE_GROUPS) {
+      for (const member of group) {
+        const partners = map.get(member) ?? new Set<string>();
+        for (const other of group) if (other !== member) partners.add(other);
+        map.set(member, partners);
+      }
+    }
+    partnerMap = map;
+  }
+  return [...(partnerMap.get(word) ?? [])];
 }
 
 /**
- * The words the game may currently ask.
+ * Whether a word cannot be asked by sound alone.
  *
- * Homophones and commonly-confused words are **held back until cloze sentences
- * exist** (build order step 7). A spoken `their` is also a spoken `there`, so
- * asking one without a sentence to disambiguate it marks a child wrong for
- * spelling a different word perfectly — which teaches nothing, and which they
- * would be right to resent. Better to ask fewer words than to ask unanswerable
- * ones.
+ * True for a word with any sound-alike, and for every word in the homophone and
+ * commonly-confused sets. Driven off pronunciation rather than set membership,
+ * because the set a word came from says nothing about how it sounds — `for` and
+ * `four` are kindergarten sight words in two different sets.
+ */
+export function needsContext(word: SpellingWord): boolean {
+  return (
+    soundAlikesOf(word.word).length > 0 ||
+    word.sets.some((s) => CONTEXT_REQUIRED_SETS.includes(s))
+  );
+}
+
+/** Every word in the list that is only asked with a sentence. */
+export function wordsNeedingContext(): SpellingWord[] {
+  return spellingWords().filter(needsContext);
+}
+
+/** The sentences for a word, each with one `BLANK` where the word goes. */
+export function sentencesFor(word: string): readonly string[] {
+  return SENTENCES[word] ?? [];
+}
+
+/**
+ * The sentence to show with a word, or null when it is asked by sound alone.
  *
- * They stay in the list rather than being deleted: they are the most valuable
- * spelling practice in the whole corpus, and step 7 is what unlocks them.
+ * `roll` is the question's own random number, drawn once when the question was
+ * made, so the sentence stays put for the life of the question: the feedback
+ * screen shows the very sentence the child answered.
+ */
+export function sentenceFor(word: string, roll: number): string | null {
+  const options = sentencesFor(word);
+  if (options.length === 0) return null;
+  const index = Math.min(options.length - 1, Math.floor(roll * options.length));
+  return options[index] ?? null;
+}
+
+/**
+ * The words the game may ask.
+ *
+ * A word that needs a sentence is **held back unless it has one.** A spoken
+ * `their` is also a spoken `there`, so asking it bare marks a child wrong for
+ * spelling a different word perfectly, which teaches nothing and which they
+ * would be right to resent. Every such word has sentences today, and a test
+ * insists on it, so this holds nothing back. It is here so that a sound-alike
+ * group added later without sentences quietly drops out of the deck instead of
+ * being asked unanswerably.
  */
 export function askableWords(): SpellingWord[] {
-  const held = new Set(wordsNeedingContext().map((w) => w.word));
-  return spellingWords().filter((w) => !held.has(w.word));
+  return spellingWords().filter((w) => !needsContext(w) || sentencesFor(w.word).length > 0);
+}
+
+/**
+ * Whether an answer should feed the typing-speed measure.
+ *
+ * Not for a word shown with a sentence: the child reads the sentence before
+ * typing, and that reading time would land in the typing figure. These are
+ * mostly short words, where a second of reading would swamp the typing itself.
+ */
+export function countsTowardTyping(word: string): boolean {
+  const entry = spellingWords().find((w) => w.word === word);
+  return entry === undefined || !needsContext(entry);
+}
+
+// ---------------------------------------------------------------------------
+// Marking an answer
+// ---------------------------------------------------------------------------
+
+/**
+ * What was typed, with the differences that are not spelling removed.
+ *
+ * Case and surrounding space are forgiven, runs of spaces collapse to one (for
+ * `santa claus`), and curly apostrophes become straight ones. Some keyboards and
+ * phones type `they’re` with a curly apostrophe, and marking that wrong would
+ * teach nothing about spelling. Everything else counts.
+ */
+export function normaliseAnswer(typed: string): string {
+  return typed.trim().toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+}
+
+/** Every spelling of a word that is marked right. */
+export function acceptedSpellings(word: string): readonly string[] {
+  return [word, ...(ALTERNATE_SPELLINGS[word] ?? [])];
+}
+
+export function isCorrectSpelling(word: string, typed: string): boolean {
+  return acceptedSpellings(word).includes(normaliseAnswer(typed));
+}
+
+/**
+ * The sound-alike the child wrote instead, or null if they did not.
+ *
+ * Writing `four` for `for` is still wrong — choosing the spelling is the whole
+ * skill — but it is a different mistake from misspelling the word, and the
+ * screen says so.
+ */
+export function soundAlikeTyped(word: string, typed: string): string | null {
+  const answer = normaliseAnswer(typed);
+  return soundAlikesOf(word).includes(answer) ? answer : null;
 }
 
 export function spellingDeck(): Deck {

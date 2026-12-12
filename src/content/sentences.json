@@ -1,0 +1,653 @@
+{
+  "their": [
+    "The twins forgot ___ lunches on the bus.",
+    "My neighbors painted ___ house bright purple, and nobody knows why."
+  ],
+  "there": [
+    "Put the box over ___, next to the door.",
+    "Is ___ any pizza left, or did the dog get it?"
+  ],
+  "they're": [
+    "My cousins are coming over, and ___ bringing a llama.",
+    "Be quiet — ___ trying to sleep."
+  ],
+  "your": [
+    "Don't forget ___ coat; it's freezing outside.",
+    "Is that ___ sock on the ceiling fan?"
+  ],
+  "you're": [
+    "If ___ hungry, there's soup in the fridge.",
+    "___ going to love this terrible joke."
+  ],
+  "its": [
+    "The cat licked ___ paw and ignored me completely.",
+    "The robot lost ___ left arm in the dishwasher."
+  ],
+  "it's": [
+    "Grab an umbrella — ___ pouring outside.",
+    "I think ___ time for a snack."
+  ],
+  "to": [
+    "We walked ___ the park after dinner.",
+    "My dog wants ___ chase every squirrel in New Jersey."
+  ],
+  "too": [
+    "This soup is ___ hot, so let it cool down.",
+    "My little brother wants a pet dragon ___."
+  ],
+  "two": [
+    "A bicycle has ___ wheels.",
+    "Spiders have eight legs, but people only have ___."
+  ],
+  "hear": [
+    "Can you ___ the thunder outside?",
+    "I can ___ my stomach growling from across the room."
+  ],
+  "here": [
+    "Come over ___ and look at this beetle.",
+    "Wait ___ while I get the car."
+  ],
+  "whose": [
+    "___ shoes are these by the door?",
+    "___ idea was it to put a frog in the bathtub?"
+  ],
+  "who's": [
+    "___ coming to the park with me?",
+    "___ been eating my cereal?"
+  ],
+  "threw": [
+    "She ___ the ball all the way across the field.",
+    "My little brother ___ his broccoli under the table again."
+  ],
+  "through": [
+    "The train went ___ a long, dark tunnel.",
+    "A bird flew in ___ the open window and stole a cracker."
+  ],
+  "weather": [
+    "The ___ is supposed to be sunny tomorrow.",
+    "In stormy ___, our dog hides in the bathtub."
+  ],
+  "whether": [
+    "I can't decide ___ to have pancakes or waffles.",
+    "Mom asked ___ we had finished our homework."
+  ],
+  "peace": [
+    "After the long war, the two countries finally made ___.",
+    "All I want is five minutes of ___ and quiet."
+  ],
+  "piece": [
+    "Can I have another ___ of pizza?",
+    "The puzzle is missing one ___, and the dog looks guilty."
+  ],
+  "plain": [
+    "I like my toast ___, with nothing on it.",
+    "The cows wandered across the wide, flat ___."
+  ],
+  "plane": [
+    "The ___ landed safely at the airport.",
+    "We flew across the country in a ___."
+  ],
+  "right": [
+    "Turn ___ at the end of the street.",
+    "You got every answer ___!"
+  ],
+  "write": [
+    "Please ___ your name at the top of the page.",
+    "My grandma likes to ___ letters with a fancy pen."
+  ],
+  "sea": [
+    "The ship sailed across the stormy ___.",
+    "A whale is the biggest animal in the ___."
+  ],
+  "see": [
+    "I can't ___ the board from the back row.",
+    "Did you ___ that squirrel steal a whole bagel?"
+  ],
+  "some": [
+    "Would you like ___ juice?",
+    "There are ___ cookies hidden behind the cereal."
+  ],
+  "sum": [
+    "The ___ of four and five is nine.",
+    "Add the numbers together to find the ___."
+  ],
+  "tail": [
+    "The dog wagged its ___ when we got home.",
+    "A peacock has a huge, colorful ___."
+  ],
+  "tale": [
+    "Grandpa told us a ___ about a talking fox.",
+    "The book is a ___ of dragons, pirates and one very confused goat."
+  ],
+  "wait": [
+    "Please ___ here until the bus comes.",
+    "I can't ___ for summer vacation!"
+  ],
+  "weight": [
+    "The old bridge can't hold much ___.",
+    "An elephant's ___ is more than a pickup truck's."
+  ],
+  "waist": [
+    "Tie the apron around your ___.",
+    "These pants are too big around the ___."
+  ],
+  "waste": [
+    "Don't ___ water by leaving the tap running.",
+    "Throwing away good pizza is a terrible ___."
+  ],
+  "break": [
+    "Be careful not to ___ the glass.",
+    "We get a short ___ between classes."
+  ],
+  "brake": [
+    "Press the ___ to stop the bike.",
+    "The car's ___ squeaked like a startled mouse."
+  ],
+  "flour": [
+    "Mix the ___ and sugar in a big bowl.",
+    "After baking, the kitchen was covered in ___, and so was the cat."
+  ],
+  "flower": [
+    "A bee landed on the yellow ___.",
+    "She picked a ___ from the garden."
+  ],
+  "knight": [
+    "The ___ wore shiny armor and rode a horse.",
+    "The ___ was brave, but he was scared of spiders."
+  ],
+  "night": [
+    "Owls hunt at ___.",
+    "I heard a strange noise in the middle of the ___."
+  ],
+  "hole": [
+    "The dog dug a ___ in the backyard.",
+    "There's a ___ in my sock, and my toe is escaping."
+  ],
+  "whole": [
+    "He ate the ___ pizza by himself.",
+    "We spent the ___ day at the beach."
+  ],
+  "meat": [
+    "Vegetarians don't eat ___.",
+    "The butcher sells ___ and sausages."
+  ],
+  "meet": [
+    "Let's ___ at the library after school.",
+    "I can't wait to ___ your new puppy."
+  ],
+  "road": [
+    "Look both ways before you cross the ___.",
+    "A turtle was slowly crossing the ___, so we waited."
+  ],
+  "rode": [
+    "We ___ our bikes to the park.",
+    "She ___ a camel at the zoo, and it spat at her."
+  ],
+  "steal": [
+    "The raccoon tried to ___ our trash.",
+    "Don't ___ the last cookie!"
+  ],
+  "steel": [
+    "The bridge is made of ___.",
+    "Knives and forks are often made of ___."
+  ],
+
+  "accept": [
+    "I ___ your apology.",
+    "The store does not ___ coupons that a dog has chewed."
+  ],
+  "except": [
+    "Everyone came to the party ___ Jake.",
+    "I like all vegetables ___ Brussels sprouts."
+  ],
+  "affect": [
+    "Lack of sleep can ___ how well you think.",
+    "Rain will not ___ our plans; we will play inside."
+  ],
+  "effect": [
+    "The medicine had a strong ___.",
+    "The new rule had no ___ on how much homework we got."
+  ],
+  "allusion": [
+    "The poem makes an ___ to an old Greek myth.",
+    "Calling him Romeo was an ___ to Shakespeare's play."
+  ],
+  "illusion": [
+    "The magician's trick was just an ___.",
+    "The lines look curved, but it is an optical ___."
+  ],
+  "among": [
+    "The treasure was hidden ___ the rocks.",
+    "There is a traitor ___ us, and it's the cat."
+  ],
+  "between": [
+    "Sit ___ your brother and sister.",
+    "The cookie jar is ___ the toaster and the sink."
+  ],
+  "assure": [
+    "I ___ you that the dog did not eat your homework.",
+    "Let me ___ you, the spider is more scared of you."
+  ],
+  "ensure": [
+    "Please check your work to ___ there are no mistakes.",
+    "Wear a helmet to ___ your head stays safe."
+  ],
+  "insure": [
+    "My parents ___ the car in case of an accident.",
+    "You can ___ your house against fire and floods."
+  ],
+  "capital": [
+    "Trenton is the ___ of New Jersey.",
+    "Start every sentence with a ___ letter."
+  ],
+  "capitol": [
+    "The senators met inside the ___, a building with a big dome.",
+    "The state ___ in Trenton has a gold dome."
+  ],
+  "cite": [
+    "Remember to ___ your sources in your report.",
+    "Can you ___ a fact from the book to support your answer?"
+  ],
+  "site": [
+    "The workers built a fence around the construction ___.",
+    "This is the ___ of a famous battle."
+  ],
+  "sight": [
+    "The rainbow was an amazing ___.",
+    "Eagles have amazing ___ and can spot a mouse from far away."
+  ],
+  "complement": [
+    "The red scarf is a nice ___ to her green coat.",
+    "Fries are the perfect ___ to a burger."
+  ],
+  "compliment": [
+    "She gave me a ___ on my drawing.",
+    "It's nice to give someone a ___ when they do a good job."
+  ],
+  "council": [
+    "The town ___ voted to build a new park.",
+    "The student ___ planned the school dance."
+  ],
+  "counsel": [
+    "The coach offered wise ___ before the big game.",
+    "She went to her grandpa for ___ when she had a tough choice."
+  ],
+  "desert": [
+    "Camels can walk across the ___ for days without water.",
+    "It hardly ever rains in the ___."
+  ],
+  "dessert": [
+    "We had ice cream for ___.",
+    "You can't have ___ until you eat your broccoli."
+  ],
+  "elicit": [
+    "The teacher's joke was meant to ___ a laugh.",
+    "The detective's questions were meant to ___ the truth."
+  ],
+  "illicit": [
+    "The police found ___ goods hidden in the truck.",
+    "Our cat runs an ___ business selling stolen socks."
+  ],
+  "eminent": [
+    "An ___ scientist visited our school.",
+    "She became an ___ doctor known around the world."
+  ],
+  "imminent": [
+    "Dark clouds warned that a storm was ___.",
+    "With the ice cream truck's song getting louder, its arrival was ___."
+  ],
+  "farther": [
+    "The ball rolled ___ down the hill.",
+    "Mars is ___ from the Sun than Earth is."
+  ],
+  "further": [
+    "Let's discuss this ___ tomorrow.",
+    "Without ___ ado, let's eat cake."
+  ],
+  "formally": [
+    "Everyone dressed ___ for the wedding.",
+    "The principal ___ welcomed the new students."
+  ],
+  "formerly": [
+    "The library was ___ a fire station.",
+    "Our cat, ___ known as Fluffy, now only answers to Lord Whiskers."
+  ],
+  "lay": [
+    "Please ___ the blanket on the bed.",
+    "The hen will ___ an egg in the morning."
+  ],
+  "lie": [
+    "I like to ___ on the grass and look at clouds.",
+    "If you ___ down for a nap, the cat will sit on you."
+  ],
+  "loose": [
+    "My tooth is ___ and wiggly.",
+    "The goat got ___ and ate the mailman's hat."
+  ],
+  "lose": [
+    "Don't ___ your keys again.",
+    "I always ___ at board games against my little sister."
+  ],
+  "moral": [
+    "The ___ of the story is to always tell the truth.",
+    "Every fable ends with a ___, like slow and steady wins the race."
+  ],
+  "morale": [
+    "Pizza on Friday really boosts the team's ___.",
+    "After losing ten games, the team's ___ was low."
+  ],
+  "passed": [
+    "She ___ the test with flying colors.",
+    "A truck ___ us on the highway."
+  ],
+  "past": [
+    "In the ___, people wrote letters instead of texts.",
+    "We drove ___ the school on the way home."
+  ],
+  "personal": [
+    "A diary is very ___, so don't read your sister's.",
+    "Everyone needs some ___ space."
+  ],
+  "personnel": [
+    "Only authorized ___ may enter this room.",
+    "The hospital hired more medical ___."
+  ],
+  "precede": [
+    "A drumroll will ___ the big announcement.",
+    "In the alphabet, A and B ___ C."
+  ],
+  "proceed": [
+    "After the light turns green, you may ___.",
+    "Please ___ to the exit in a calm and orderly way."
+  ],
+  "principal": [
+    "The ___ called my name over the loudspeaker.",
+    "Our school ___ once wore a banana costume for a bet."
+  ],
+  "principle": [
+    "Honesty is an important ___ to live by.",
+    "The ___ of gravity explains why apples fall."
+  ],
+  "stationary": [
+    "The car stayed ___ at the red light.",
+    "An exercise bike is ___; it doesn't go anywhere."
+  ],
+  "stationery": [
+    "She wrote a thank-you note on pink ___.",
+    "The ___ store sells paper, envelopes and pens."
+  ],
+  "than": [
+    "A whale is bigger ___ a shark.",
+    "My dog is smarter ___ he looks."
+  ],
+  "then": [
+    "First we eat dinner, and ___ we have dessert.",
+    "Back ___, there were no cell phones."
+  ],
+  "imply": [
+    "Are you trying to ___ that I ate the last cookie?",
+    "Her yawn seemed to ___ that the movie was boring."
+  ],
+  "infer": [
+    "From the muddy paw prints, I ___ that the dog went outside.",
+    "Readers can ___ how the character feels from her actions."
+  ],
+
+  "for": [
+    "This present is ___ you.",
+    "We waited ___ an hour, and the bus never came."
+  ],
+  "four": [
+    "A dog has ___ legs.",
+    "I counted ___ squirrels arguing over one acorn."
+  ],
+  "ate": [
+    "We ___ pancakes for breakfast.",
+    "The goat ___ my homework, and honestly, I'm impressed."
+  ],
+  "eight": [
+    "A spider has ___ legs.",
+    "School starts at ___ in the morning."
+  ],
+  "by": [
+    "The book was written ___ my favorite author.",
+    "A dog ran ___ with a whole sandwich in its mouth."
+  ],
+  "buy": [
+    "We need to ___ milk at the store.",
+    "I'm saving my money to ___ a skateboard."
+  ],
+  "no": [
+    "There are ___ cookies left in the jar.",
+    "There is ___ way the cat fit in that tiny box."
+  ],
+  "know": [
+    "Do you ___ the answer?",
+    "I ___ all the words to that song."
+  ],
+  "would": [
+    "___ you like some more soup?",
+    "If I had a dragon, I ___ fly it to school."
+  ],
+  "wood": [
+    "We gathered ___ for the campfire.",
+    "The table is made of ___."
+  ],
+  "i": [
+    "My friend and ___ built a fort out of couch cushions.",
+    "___ think my cat is secretly plotting something."
+  ],
+  "eye": [
+    "Something got in my ___, and now it won't stop watering.",
+    "A pirate wore a patch over one ___."
+  ],
+  "red": [
+    "Stop when the light turns ___.",
+    "Strawberries are ___ on the outside."
+  ],
+  "read": [
+    "I like to ___ comics under the blanket with a flashlight.",
+    "Can you ___ the sign from here?"
+  ],
+  "one": [
+    "I have ___ brother and two sisters.",
+    "Only ___ cookie is left, and the whole family is staring at it."
+  ],
+  "blue": [
+    "The sky is bright ___ today.",
+    "When he was cold, his lips turned ___."
+  ],
+  "new": [
+    "I got ___ shoes for my birthday.",
+    "We have a ___ teacher this year."
+  ],
+  "our": [
+    "This is ___ house.",
+    "Grandpa says ___ dog is the mayor of the neighborhood."
+  ],
+  "be": [
+    "I want to ___ an astronaut when I grow up.",
+    "Please ___ quiet in the library."
+  ],
+  "where": [
+    "___ did I put my shoes?",
+    "Nobody knows ___ the cat goes at night."
+  ],
+  "sun": [
+    "The ___ rises in the east.",
+    "Wear a hat; the ___ is really strong today."
+  ],
+  "so": [
+    "I was tired, ___ I went to bed early.",
+    "It was ___ cold that my hot chocolate froze."
+  ],
+  "made": [
+    "Dad ___ pancakes shaped like dinosaurs.",
+    "This sweater was ___ by my grandma."
+  ],
+  "which": [
+    "___ flavor do you want, chocolate or vanilla?",
+    "I can't remember ___ bus goes to the mall."
+  ],
+  "way": [
+    "Can you show me the ___ to the library?",
+    "There is no ___ I'm eating that green slime."
+  ],
+  "not": [
+    "I am ___ hungry right now.",
+    "That is ___ a real dinosaur; it's a lizard wearing a hat."
+  ],
+  "do": [
+    "What did you ___ this weekend?",
+    "I have to ___ my chores before I can play."
+  ],
+  "him": [
+    "I gave ___ my last cookie.",
+    "Ask ___ where he hid the remote."
+  ],
+  "or": [
+    "Do you want apples ___ grapes?",
+    "Is that a cloud ___ a giant flying sheep?"
+  ],
+  "bear": [
+    "A big brown ___ caught a fish in the river.",
+    "The ___ ate all the campers' marshmallows."
+  ],
+  "rain": [
+    "Bring an umbrella in case it starts to ___.",
+    "The ___ ruined our picnic, but the ants were happy."
+  ],
+  "horse": [
+    "She rides her ___ every Saturday.",
+    "The ___ galloped across the field."
+  ],
+  "morning": [
+    "I eat breakfast every ___.",
+    "On Saturday ___, I watch cartoons in my pajamas."
+  ],
+  "feet": [
+    "My ___ are cold, so I need socks.",
+    "Ducks have webbed ___."
+  ],
+  "time": [
+    "What ___ does the movie start?",
+    "It's ___ to brush your teeth."
+  ],
+  "shoe": [
+    "I can't find my other ___.",
+    "The puppy chewed a hole in my ___."
+  ],
+  "ring": [
+    "She wore a gold ___ on her finger.",
+    "The phone started to ___ in the middle of the movie."
+  ],
+  "bread": [
+    "Make a sandwich with two slices of ___.",
+    "Ducks love ___, but it isn't good for them."
+  ],
+  "ball": [
+    "Kick the ___ into the goal.",
+    "Our dog chases a tennis ___ for hours."
+  ],
+  "find": [
+    "I can't ___ my other sock.",
+    "Help me ___ the TV remote before the show starts."
+  ],
+  "in": [
+    "There is a spider ___ my shoe!",
+    "The cat is hiding ___ the laundry basket again."
+  ],
+  "seed": [
+    "Plant the ___ and water it every day.",
+    "A huge tree can grow from a tiny ___."
+  ],
+  "we": [
+    "Tomorrow ___ are going to the beach.",
+    "___ tried to teach the cat to fetch, and it was a disaster."
+  ],
+  "you": [
+    "Thank ___ for the birthday present.",
+    "Did ___ remember to feed the fish?"
+  ],
+  "all": [
+    "We ate ___ the popcorn before the movie started.",
+    "___ of my socks have mysteriously disappeared."
+  ],
+  "bell": [
+    "The school ___ rang at three o'clock.",
+    "Our cat wears a ___ so the birds can hear her coming."
+  ],
+  "been": [
+    "Have you ever ___ to the zoo?",
+    "I have ___ waiting forever for the bathroom."
+  ],
+  "but": [
+    "I wanted to stay up late, ___ I fell asleep on the couch.",
+    "The cake looked delicious, ___ it tasted like soap."
+  ],
+
+  "very": [
+    "The movie was ___ funny.",
+    "Our dog is ___ good at stealing socks."
+  ],
+  "vary": [
+    "Prices ___ from store to store.",
+    "The colors of the leaves ___ from yellow to deep red."
+  ],
+  "already": [
+    "I have ___ finished my homework.",
+    "The movie had ___ started when we got there."
+  ],
+  "built": [
+    "We ___ a sandcastle at the beach.",
+    "My uncle ___ a treehouse with a slide."
+  ],
+  "straight": [
+    "Draw a ___ line with a ruler.",
+    "Go ___ home after school."
+  ],
+  "clothes": [
+    "Put your dirty ___ in the laundry basket.",
+    "I folded my ___ and put them in the drawer."
+  ],
+  "assistance": [
+    "Thank you for your ___ with the project.",
+    "If you need ___, please ask a librarian."
+  ],
+  "attendance": [
+    "The teacher takes ___ every morning.",
+    "Perfect ___ means you never missed a day of school."
+  ],
+  "dissent": [
+    "Most people agreed, but a few voiced their ___.",
+    "The judge wrote a strong ___ against the decision."
+  ],
+  "alter": [
+    "The tailor can ___ the pants so they fit.",
+    "Please don't ___ the recipe; it's perfect as it is."
+  ],
+  "discrete": [
+    "The data was sorted into ___ groups that did not overlap.",
+    "Count the ___ steps in the process, one by one."
+  ],
+  "colonel": [
+    "The ___ led the soldiers across the river.",
+    "The army ___ had a very loud voice."
+  ],
+  "correspondence": [
+    "The two pen pals kept up their ___ for years.",
+    "The museum displays the general's ___ from the war."
+  ],
+  "satire": [
+    "The cartoon was a ___ that made fun of politicians.",
+    "His essay was a ___, poking fun at the school's cafeteria food."
+  ],
+  "precedent": [
+    "The court's ruling set a ___ for future cases.",
+    "If you let the dog on the couch once, you set a dangerous ___."
+  ],
+  "censure": [
+    "The senator faced ___ from her colleagues for breaking the rules.",
+    "The board voted to ___ the mayor for his behavior."
+  ]
+}

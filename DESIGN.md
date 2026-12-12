@@ -4,19 +4,17 @@ A question-and-answer study game for two kids: **spelling** (spoken word, typed 
 **multiplication facts**. Spaced repetition underneath both, per-child progress, runs in a browser
 with no backend.
 
-Status: **both games are playable end to end** (148 tests). Pick a child, play times tables or
-spelling; the words are spoken by the browser's own synthesiser, and the boxes, the estimator, the
-typing-speed measure and the attempt archive all move. Progress persists across a browser restart and
-can be exported to a file and restored from it.
+Status: **both games are playable end to end** (219 tests). Pick a child, play times tables or
+spelling. Words are spoken by human recordings from Wikimedia, with the browser's synthesiser as the
+fallback, and every word that sounds like another comes with a sentence that has the word blanked
+out. The boxes, the estimator, the typing-speed measure and the attempt archive all move. Progress
+persists across a browser restart and can be exported to a file and restored from it. All 1,113
+words are asked.
 
-Still missing: **human recordings** (synthesis is the only voice, which is the fallback doing all the
-work), **cloze sentences** — and until they exist the ~98 homophones and commonly-confused words are
-withheld from being asked, since a spoken `their` is also a spoken `there` — the **PWA**, and the
-**progress chart**, which is the one remaining thing that would answer "is she behind?".
+Still missing: the **PWA**, and the **progress chart**, which is the one remaining thing that would
+answer "is she behind?".
 
-Build order steps 0-4 done, step 5 half done (synthesis yes, recordings no), step 6 done bar the
-blacklist button. Next is step 9, the progress readout, or step 7's cloze sentences to unlock the
-homophones.
+Build order steps 0-7 done. Next is step 9, the progress readout.
 
 This file is the design record and the thing that carries context between sessions. Keep it current
 as work lands. When a decision is superseded, **replace it and say it was replaced** — do not stack
@@ -723,6 +721,11 @@ product says nothing about typing, and pooling multiplication in would drag the 
 meaninglessness. Only *correct* answers count, since a misspelling's length says nothing about typing
 speed and counting attempts would reward typing gibberish quickly.
 
+**Words asked with a sentence are left out too** (2026-12-12). The child reads the sentence before
+typing, and that reading time would land in the figure — on what are mostly two-to-five-letter words,
+where a second of reading swamps the typing. The engine takes this as an optional per-item test
+alongside the per-subject switch.
+
 **The clock starts when the word has finished being spoken**, not when it starts. Timing from the
 start would fold the synthesiser's speaking rate into the child's typing speed, and a slower voice
 would read as a slower typist.
@@ -954,34 +957,85 @@ A bare spoken word cannot disambiguate `their`/`there`/`they're`, `to`/`too`/`tw
 suggestion — **show a sentence on screen with the target word blanked out** — is better here,
 because it needs no additional audio and it reads naturally as part of the question.
 
-Source candidate: **Tatoeba**, a CC-BY sentence corpus with millions of English sentences and bulk
-downloads, filtered for short simple sentences containing the target word. Selected at build time
-alongside the audio.
+#### Hand-written, not Tatoeba — user's call, 2026-12-12
 
-**This needs a content filter and that is not optional.** Tatoeba is crowd-sourced and contains
-adult material. Filtering by length and vocabulary simplicity will remove most of it incidentally,
-but a deliberate blocklist pass and a spot-check of the committed output are both required before
-this ships to children. Treat an unfiltered corpus reaching the kids as a defect, not a surprise.
+**This replaces the earlier plan**, which was Tatoeba (a CC-BY crowd-sourced sentence corpus) first
+with hand-writing as the fallback. Inverted, for four reasons:
 
-If Tatoeba proves unworkable, hand-writing sentences for just the homophone set is a manageable
-fallback — that list is short, and homophones are the only case where the sentence is strictly
-necessary rather than merely helpful.
+- **A sentence that merely contains the word does not necessarily say which word it is.** A
+  hand-written one is built so only one of the sound-alikes fits.
+- **Tatoeba contains adult material**, and filtering it was recorded here as a non-optional
+  precondition. Writing the sentences removes the problem rather than solving it.
+- No download, no build step, no attribution to carry.
+- **The scope is small.** A sentence is only strictly necessary for a sound-alike, and those are
+  about 160 words, not thousands.
 
-**As built, those words are simply not asked.** A spoken `their` is also a spoken `there`, so asking
-one without a sentence marks a child wrong for spelling a different word perfectly — which teaches
-nothing and which they would be right to resent. The ~98 affected words stay in the list and are
-withheld from the deck until the sentences exist. Note it is **two** sets, not one: `their`/`there`
-sit in "Homophones" at grade 4, while `principal`/`principle` and `stationary`/`stationery` sit in
-"Commonly confused" at grade 7. Both are the same problem.
+The cost is that the sentences are one writer's judgement. The user declined to review them, and
+asked that they be **a little funny sometimes** — roughly one in three is ("Our cat runs an ___
+business selling stolen socks"). Two per word, so a word coming back for review is not always the
+same sentence.
 
-That makes the cloze work worth more than its position in the build order suggests: it is not a
-refinement, it is what unlocks the most valuable spelling practice in the corpus.
+#### The hold was keyed on the wrong thing — found 2026-12-12
+
+The first build withheld the 98 words in the "Homophones" and "Commonly confused" sets and asked
+everything else bare. **The children then met sound-alikes regularly anyway**, because which set a
+word came from says nothing about how it sounds. Eight pairs had *both* spellings in the list and
+both being asked — `for`/`four`, `ate`/`eight`, `by`/`buy`, `no`/`know`, `would`/`wood`, `I`/`eye`,
+`red`/`read`, `very`/`vary` — so a child could be marked wrong for writing a word the game itself
+asks. And 48 more had a partner outside the list: Dolch sight words (`one`/won, `blue`/blew,
+`which`/witch), and grade 4-8 words filed under something else entirely (`colonel`, `discrete`,
+`assistance`, `dissent`, `alter`). 64 words in all, on top of the 98 already held.
+
+Those answers are in the children's records: some first exposures were marked wrong unfairly, which
+nudged the low-grade estimates down slightly. Not corrected — the estimator self-corrects with more
+data, and rewriting stored history to second-guess it would be worse.
+
+#### As built, 2026-12-12
+
+- **The hold is now driven off pronunciation.** `src/content/sound-alikes.ts` lists groups of
+  spellings a child could write for one sound, written by hand from knowledge rather than checked
+  against a pronunciation dictionary. A word needs a sentence if it is in any group, *or* in either
+  of the two sets — "Commonly confused" also holds pairs confused in meaning rather than sound
+  (`among`/`between`, `lay`/`lie`, `imply`/`infer`), and a sentence is the point of practising those.
+- **Partners need not be in the word list.** `won` is never asked, but it is listed with `one`,
+  because a child who hears "one" may write it.
+- **Groups are not transitive.** `read` can be said "reed" or "red", so it is in a group with each;
+  `red` and `reed` do not sound alike. Partners are computed per word, never by merging groups.
+- **Near-misses are grouped too** where ordinary speech loses the difference — `accept`/`except`,
+  `precedent`/`president`, `censure`/`censor`.
+- **A sentence is chosen by the question's own random roll**, the number the engine already draws
+  when it makes a question for presentation. It therefore stays fixed for the life of the question,
+  and the feedback card shows the very sentence that was answered, with the word filled in.
+- **The gap is a drawn line of fixed width**, never underscores of the word's length, so it does not
+  hint at the answer.
+- **A sound-alike answer is still wrong**, since choosing the spelling is the skill. But it gets its
+  own message: the child wrote a real word, just not the one this sentence needs.
+- **A word that needs a sentence and has none is held back**, not asked bare. Every one has two
+  today and a test insists on it, so this holds nothing back. It is a safety net so that a group
+  added later without sentences drops out of the deck instead of being asked unanswerably.
+- **The tests check the sentences, not just the code.** Every sentence has exactly one gap. No
+  sentence contains its own answer or any sound-alike of it — a sentence for `for` containing
+  `four` would either give the game away or set a trap. No sentence spells a three-letter-plus
+  answer inside a longer word (`sunscreen` in a sentence for `sun`). Every sentence is short and
+  finished. The first three, plus the check that no sentence belongs to a word missing from the list,
+  were each made to fail on a planted bad sentence before being trusted.
+
+#### Marking, changed in the same pass
+
+Answer comparison moved out of the screen and into `src/content/words.ts` beside the list, with
+tests. Beyond case and surrounding space it now also forgives **runs of spaces** (`santa  claus`) and
+**curly apostrophes** (`they’re`, which some keyboards type, and which matters now that the
+contractions are asked). And it accepts **a second standard American spelling** for the six words
+that have one — `judgment`/`judgement`, `acknowledgment`/`acknowledgement`, `dialogue`/`dialog`,
+`monologue`/`monolog`, `demagogue`/`demagog`, `good-bye`/`goodbye`. British spellings are
+deliberately not accepted: a New Jersey school would mark them wrong.
 
 ### Attribution
 
-Lingua Libre and Commons audio are CC-BY-SA; Tatoeba is CC-BY. Both require attribution. The app
-needs an attributions page listing sources and contributors, generated by the same build script that
-fetches the assets — hand-maintaining it will not survive the first re-fetch.
+Lingua Libre and Commons audio are CC-BY-SA and require attribution. The app needs an attributions
+page listing sources and contributors, generated by the same build script that fetches the assets —
+hand-maintaining it will not survive the first re-fetch. (Tatoeba, CC-BY, was planned for sentences
+and is no longer used; the sentences are written for this project.)
 
 Note the split: **the code's licence is not the data's licence.** MIT code, CC-BY-SA data, both in
 one repo, each labelled.
@@ -1239,10 +1293,8 @@ stored; nothing shows either yet.
    Fry are both out; Dolch is low-risk but unverified; SCOWL and SUBTLEX are usable. The resolution
    is to use a written list rather than a copied one, because grade labelling is the very thing
    publishers sell and so the very thing no free source provides.
-2. **Sentence corpus filtering.** How aggressively, and verified how. Blocking condition for the
-   cloze feature. Partly eased: the seed word list already carries explicit *homophones* and
-   *commonly confused* sets, and those are the only words where a sentence is strictly necessary
-   rather than merely helpful — so the hand-written fallback now has a ready-made scope.
+2. ~~**Sentence corpus filtering.**~~ **Closed 2026-12-12** — no corpus. The sentences are
+   hand-written; see "Cloze sentences" under Audio.
 3. **Blacklist scope** — per-child or shared. Shared is the default; unresolved. Built that way: it
    sits outside any profile and an import unions the two sides rather than picking one. Moving it
    per-child later means moving it into each child's record and dropping that union rule.
@@ -1302,7 +1354,16 @@ stored; nothing shows either yet.
     no licensing question at all.
 
     It would also make provenance re-derivable rather than asserted, which the seed list's audit
-    showed is worth something.
+    showed is worth something. The same dictionary would check the sound-alike groups, which are
+    currently written from knowledge.
+12. **A local neural voice is available, and unused.** The sibling project `W - voice audio
+    generation` runs Kokoro (American English, Apache-2.0 weights) offline on this laptop's CPU, at
+    about twice real time, from a text file to an MP3. Mentioned by the user 2026-12-12 as there if
+    useful. Two candidate uses, neither needed yet: **speaking the cloze sentence** aloud, spelling-bee
+    style; and **replacing the browser synthesiser as the fallback**, which today covers the ten words
+    with no recording (`to`, `benches`, `halves`, `loaves`, `tomatoes`, `subheading`, `abstract`,
+    `deviate`, `foreshadowing`, `legitimate`) and any word whose recordings have all been rejected.
+    It would be generated once at build time and committed, like the recordings.
 
 ---
 
@@ -1359,8 +1420,10 @@ stored; nothing shows either yet.
    different deck, the word spoken rather than shown, a large "say it again" button, and correct
    characters per minute reported at the end of a session. The **blacklist button** arrived with the
    recordings on 2026-08-12, which is when it first had anything to fall through to.
-7. **Cloze sentences.** Last because it is the only part gated on a content-filtering problem, and
-   the game is fully playable without it for every non-homophone word.
+7. **Cloze sentences.** Done 2026-12-12. Hand-written rather than drawn from Tatoeba, which removed
+   the content-filtering problem that had put this step last. Two sentences for each of the 162 words
+   that need one, a sound-alike list that catches the 64 words the set-based hold had missed, and a
+   message for an answer that is the wrong sound-alike. See "Cloze sentences" under Audio.
 8. **PWA** — manifest, service worker, `navigator.storage.persist()`, install prompt.
 9. **Progress readout.** The proficiency bar chart with its uncertainty and active zone, box counts,
    session accuracy, and the typing-speed trend. Plus the harder/easier control, which is only

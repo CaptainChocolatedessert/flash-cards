@@ -9,7 +9,16 @@
 
 import { boxCounts } from "../core/index.js";
 import type { Box } from "../core/index.js";
-import { askableWords, spellingDeck, spellingProficiencyModel } from "../content/words.js";
+import {
+  BLANK,
+  askableWords,
+  countsTowardTyping,
+  isCorrectSpelling,
+  sentenceFor,
+  soundAlikeTyped,
+  spellingDeck,
+  spellingProficiencyModel,
+} from "../content/words.js";
 import {
   advance,
   endSession,
@@ -59,6 +68,10 @@ interface AnswerFeedback {
   readonly typed: string;
   /** Chosen when the answer was judged, so a re-render cannot reshuffle it. */
   readonly emoji: string | null;
+  /** The sentence the word was asked with, shown again with the word in place. */
+  readonly sentence: string | null;
+  /** When the child wrote a different word that sounds the same, that word. */
+  readonly soundAlike: string | null;
 }
 
 export class SpellingScreen {
@@ -109,6 +122,7 @@ export class SpellingScreen {
       model: spellingProficiencyModel(),
       rng: Math.random,
       tracksTyping: true,
+      countsTowardTyping,
     };
     this.#session = startSession(record.subjects.spelling, Date.now());
   }
@@ -141,15 +155,6 @@ export class SpellingScreen {
   // Answering
   // -------------------------------------------------------------------------
 
-  /**
-   * Spelling is judged on the letters, not on presentation. Case and surrounding
-   * space are forgiven; everything else is not. Marking a child wrong for a
-   * missing capital would teach nothing about spelling.
-   */
-  #isCorrect(word: string, typed: string): boolean {
-    return typed.trim().toLowerCase() === word.toLowerCase();
-  }
-
   async #answer(typed: string): Promise<void> {
     const question = this.#session.current;
     if (question === null || this.#phase !== "asking") return;
@@ -157,7 +162,10 @@ export class SpellingScreen {
 
     this.#speaker.cancel();
     const now = Date.now();
-    const correct = this.#isCorrect(question.itemId, typed);
+    // Judged on the letters, not presentation: case, stray spaces and curly
+    // apostrophes are forgiven, and so is a second standard spelling. See
+    // `isCorrectSpelling`.
+    const correct = isCorrectSpelling(question.itemId, typed);
 
     this.#session = submit(
       this.#session,
@@ -180,7 +188,14 @@ export class SpellingScreen {
       this.#parade.add(emoji);
     }
 
-    this.#lastAnswer = { correct, expected: question.itemId, typed, emoji };
+    this.#lastAnswer = {
+      correct,
+      expected: question.itemId,
+      typed,
+      emoji,
+      sentence: sentenceFor(question.itemId, question.presentationRoll),
+      soundAlike: correct ? null : soundAlikeTyped(question.itemId, typed),
+    };
     this.#phase = "feedback";
     this.#render();
     this.#startParade();
@@ -317,6 +332,11 @@ export class SpellingScreen {
     card.className = "card";
     if (question === null) return card;
 
+    // A sound-alike comes with a sentence that says which word is meant. Taken
+    // from the question's own roll, so it is the same sentence for the life of
+    // the question and on the feedback card after it.
+    const sentence = sentenceFor(question.itemId, question.presentationRoll);
+
     const form = document.createElement("form");
     const input = document.createElement("input");
     input.type = "text";
@@ -324,7 +344,10 @@ export class SpellingScreen {
     input.autocapitalize = "off";
     input.spellcheck = false;
     input.className = "answer answer-word";
-    input.setAttribute("aria-label", "Type the word you heard");
+    input.setAttribute(
+      "aria-label",
+      sentence === null ? "Type the word you heard" : "Type the word that fills the gap",
+    );
 
     this.#keystrokes = [];
     input.addEventListener("keydown", (event) => {
@@ -346,7 +369,12 @@ export class SpellingScreen {
 
     const asked = question.itemId;
     card.append(
-      text("p", "Listen, then type the word."),
+      text(
+        "p",
+        sentence === null
+          ? "Listen, then type the word."
+          : "Listen, then type the word that fits the gap.",
+      ),
       // Focus goes back to the box *before* the repeat starts, not after it
       // ends — the same mistake as above. Clicking the button moves focus to
       // it, and a child listening to the repeat is typing the moment they
@@ -355,8 +383,9 @@ export class SpellingScreen {
         input.focus();
         void this.#speaker.speak(asked);
       }),
-      form,
     );
+    if (sentence !== null) card.append(cloze(sentence, null));
+    card.append(form);
 
     if (question.mode === "timed") card.append(text("p", "Quick as you can."));
 
@@ -452,6 +481,7 @@ export class SpellingScreen {
     if (result.correct) {
       box.dataset["tone"] = "right";
       box.append(text("p", result.expected));
+      if (result.sentence !== null) box.append(cloze(result.sentence, result.expected));
       // Below the word, not above it: the spelling is what they came for, and a
       // big picture landing on top of it pushes the answer off where they were
       // looking.
@@ -463,18 +493,30 @@ export class SpellingScreen {
 
     box.dataset["tone"] = "wrong";
     box.append(text("p", result.expected));
-    box.append(
-      text(
-        "p",
-        result.typed.trim() === ""
-          ? "You left it blank. It will come round again."
-          : `You wrote ${result.typed.trim()}. It will come round again.`,
-      ),
-    );
+    if (result.sentence !== null) box.append(cloze(result.sentence, result.expected));
+    box.append(text("p", this.#wrongMessage(result)));
     box.append(this.#continue());
 
     card.append(box);
     return card;
+  }
+
+  /**
+   * What to say under a wrong answer.
+   *
+   * Writing `four` for `for` is a different mistake from misspelling it — the
+   * child spelled a real word perfectly and picked the wrong one — so it gets
+   * its own line. It still counts as wrong: choosing the spelling is the skill.
+   */
+  #wrongMessage(result: AnswerFeedback): string {
+    const typed = result.typed.trim();
+    if (typed === "") return "You left it blank. It will come round again.";
+    if (result.soundAlike !== null) {
+      const which =
+        result.sentence === null ? "the one that was meant" : "the one this sentence needs";
+      return `You wrote ${result.soundAlike}. That's a real word too, just not ${which}. It will come round again.`;
+    }
+    return `You wrote ${typed}. It will come round again.`;
   }
 
   /** The control that ends a feedback card — the same one whatever the answer was. */
@@ -547,6 +589,34 @@ export class SpellingScreen {
     section.append(total);
     return section;
   }
+}
+
+/**
+ * A sentence with its gap: a drawn line while asking, the word itself on the
+ * feedback card.
+ *
+ * Built from text nodes rather than markup, so nothing in a sentence can ever be
+ * read as HTML. Words are stored lowercase, so the filled-in word is given its
+ * capital where English insists on one: at the start of the sentence, and `I`.
+ */
+function cloze(sentence: string, word: string | null): HTMLElement {
+  const node = document.createElement("p");
+  node.className = "cloze";
+  const [before = "", after = ""] = sentence.split(BLANK);
+
+  const gap = document.createElement("span");
+  if (word === null) {
+    gap.className = "cloze-gap";
+    gap.setAttribute("role", "img");
+    gap.setAttribute("aria-label", "blank");
+  } else {
+    gap.className = "cloze-word";
+    const capital = before === "" || word === "i";
+    gap.textContent = capital ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+  }
+
+  node.append(before, gap, after);
+  return node;
 }
 
 function text(tag: string, content: string): HTMLElement {

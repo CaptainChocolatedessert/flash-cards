@@ -444,6 +444,28 @@ describe("finishing", () => {
     expect(summary?.typingMs).toBe(2000);
   });
 
+  it("leaves out items the subject says are not typing, even when right", () => {
+    // Spelling's sentence words: the time includes reading the sentence.
+    let asked = "";
+    const cfg = {
+      ...config(),
+      tracksTyping: true,
+      countsTowardTyping: (itemId: string): boolean => itemId !== asked,
+    };
+    let session = advance(startSession(emptyProgress(), T0), cfg, T0);
+    asked = session.current?.itemId ?? "";
+    session = submit(
+      session,
+      cfg,
+      { correct: true, answer: "their", elapsedMs: 4000, keystrokes: [] },
+      T0 + 4000,
+    );
+
+    expect(session.correct).toBe(1);
+    expect(session.correctChars).toBe(0);
+    expect(session.typingMs).toBe(0);
+  });
+
   it("turns characters and time into a rate a child can watch go up", () => {
     // 180 correct characters in 60 seconds is 180 a minute.
     expect(typingSpeed(180, 60_000)).toBeCloseTo(180);

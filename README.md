@@ -51,6 +51,6 @@ build order.
 
 Code is MIT (`LICENSE`).
 
-**The bundled data is not.** Word audio from Wikimedia Commons and Lingua Libre is CC-BY-SA;
-example sentences from Tatoeba are CC-BY. Both require attribution, which the app carries on its own
-attributions page. Word lists carry their own terms, noted alongside them.
+**The bundled data is not.** Word audio from Wikimedia Commons and Lingua Libre is CC-BY-SA and
+requires attribution, which the app carries on its own attributions page. Word lists carry their own
+terms, noted alongside them. The example sentences are written for this project.

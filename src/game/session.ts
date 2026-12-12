@@ -64,6 +64,14 @@ export interface SessionConfig {
    */
   readonly tracksTyping?: boolean;
   /**
+   * Whether this particular item's answers count toward typing speed, when the
+   * subject tracks it at all. Every item does if this is absent.
+   *
+   * Spelling leaves out words shown with a sentence: the child reads the
+   * sentence before typing, and that time is reading, not typing.
+   */
+  countsTowardTyping?(itemId: string): boolean;
+  /**
    * How long a correct answer to an item may take and still move it up a box.
    *
    * Supplied by multiplication, where the whole point is recall from memory and
@@ -367,7 +375,10 @@ export function submit(
   // Only correct answers count toward typing speed. A misspelling has a length
   // that says nothing about how fast the child types, and counting attempts
   // would reward typing gibberish quickly.
-  const counted = config.tracksTyping === true && response.correct;
+  const counted =
+    config.tracksTyping === true &&
+    response.correct &&
+    (config.countsTowardTyping?.(question.itemId) ?? true);
 
   return {
     ...session,

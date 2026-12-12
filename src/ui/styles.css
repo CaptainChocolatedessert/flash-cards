@@ -336,6 +336,38 @@ input.answer-word {
   color: var(--muted);
 }
 
+/* The sentence that says which of the sound-alikes is meant. Between "say it
+   again" and the answer box, where the eye already travels. Reading size, not
+   headline size: it is read once, and the box is still the thing to look at. */
+.cloze {
+  font-size: 1.35rem;
+  line-height: 1.5;
+  max-width: 32rem;
+  margin: 0 auto 1.75rem;
+}
+
+/* The gap. A drawn line rather than underscores, and the same width whatever
+   the word, so it never hints at how long the answer is. */
+.cloze-gap {
+  display: inline-block;
+  width: 4em;
+  border-bottom: 2px solid currentColor;
+}
+
+/* On the feedback card, the same sentence with the word in place: in plain text
+   colour rather than the card's green or red, so the word stands out from it. */
+.feedback .cloze {
+  font-size: 1.15rem;
+  color: CanvasText;
+  margin: 0.25rem auto 0;
+}
+
+.cloze-word {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .boxes {
   list-style: none;
   padding: 0;
